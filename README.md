@@ -35,13 +35,13 @@ Zero config. No telemetry. AI is optional.
 Use it with no install:
 
 ```bash
-npx gitpulse
+npx @watispro1/gitpulse
 ```
 
 Or install it globally:
 
 ```bash
-npm install -g gitpulse
+npm install -g @watispro1/gitpulse
 ```
 
 Both give you the `git-pulse` command. Or build it from source:
@@ -61,7 +61,7 @@ cd /path/to/your/repo
 git-pulse
 ```
 
-You can also run `npx gitpulse` from the repository. No config, no key, no network. This is the real output of the demo repository in a 100-column terminal; your numbers will differ:
+You can also run `npx @watispro1/gitpulse` from the repository. No config, no key, no network. This is the real output of the demo repository in a 100-column terminal; your numbers will differ:
 
 ```text
   ╭──────────────────────────────────────────────────────────────────────────────╮
