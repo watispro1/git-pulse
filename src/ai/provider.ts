@@ -110,7 +110,7 @@ async function loadOptionalPackage(name: string): Promise<Record<string, unknown
   } catch {
     throw new AIUnavailableError(
       `The ${name} package is not installed.`,
-      `Run \`npm install -g git-pulse\` again, or \`npm install ${name}\` next to the CLI.`,
+      `Run \`npm install -g gitpulse\` again, or \`npm install ${name}\` next to the CLI.`,
     );
   }
 }
