@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+tmp/
+demo/demo-repo/
+*.log
+.DS_Store
+.env
+CHANGELOG.draft.md
