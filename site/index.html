@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="git-pulse is an offline-first terminal dashboard, standup report, changelog draft and hotspot finder for local Git repositories."
+    />
+    <title>git-pulse · Your terminal's morning coffee for Git</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a1310'/%3E%3Cpath d='M8 34h12l6-16 9 30 7-20 4 6h10' fill='none' stroke='%2356e39a' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="index.html" aria-label="git-pulse home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+              <path d="M3 17h6l3-8 4.5 15 3.5-10 2 3h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="brand-name">git-pulse</span>
+          <span class="brand-tag">v0.1.1</span>
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="#features">Features</a>
+          <a href="#commands">Commands</a>
+          <a href="docs.html">Docs</a>
+          <a class="nav-github" href="https://github.com/watispro1/git-pulse" rel="noreferrer">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+              <path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z" />
+            </svg>
+            GitHub
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span> Offline-first Git intelligence</p>
+            <h1>See your repo's <span class="grad-text">pulse.</span></h1>
+            <p class="hero-lead">
+              A fast terminal dashboard, standup report, changelog draft and hotspot finder for any local Git repo.
+              Zero config. No telemetry. AI is optional.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#install">Install now</a>
+              <a class="btn btn-ghost" href="docs.html">Read the docs <span aria-hidden="true">→</span></a>
+            </div>
+            <ul class="hero-points" role="list">
+              <li><span aria-hidden="true">✓</span> Local git only</li>
+              <li><span aria-hidden="true">✓</span> No account or telemetry</li>
+              <li><span aria-hidden="true">✓</span> Works without AI</li>
+            </ul>
+          </div>
+
+          <figure class="demo-window" aria-label="git-pulse dashboard demo">
+            <div class="window-bar" aria-hidden="true">
+              <span class="window-dots"><i></i><i></i><i></i></span>
+              <span class="window-title">git-pulse · dashboard</span>
+              <span class="window-meta">local · offline</span>
+            </div>
+            <div class="window-body">
+              <img
+                src="assets/git-pulse.gif"
+                alt="Terminal recording of the git-pulse dashboard, standup report and hotspots table"
+                width="1200"
+                height="1080"
+                loading="eager"
+              />
+            </div>
+            <figcaption>
+              Real <a href="https://github.com/watispro1/git-pulse" rel="noreferrer">VHS</a> recording of the demo repository.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="install-band" id="install" aria-labelledby="install-title">
+        <div class="wrap install-grid">
+          <div class="section-heading compact">
+            <p class="kicker">Install</p>
+            <h2 id="install-title">Start in one command.</h2>
+            <p>Use it with no install, or put the <code>git-pulse</code> command on your PATH.</p>
+          </div>
+
+          <div class="install-options">
+            <div class="command-card">
+              <div class="command-card-head">
+                <span class="tag">Run once</span>
+                <button class="copy-btn" type="button" data-copy="npx @watispro1/gitpulse" aria-label="Copy npx command">
+                  <span class="copy-label">Copy</span>
+                </button>
+              </div>
+              <pre class="command-line"><code>npx @watispro1/gitpulse</code></pre>
+            </div>
+
+            <div class="command-card">
+              <div class="command-card-head">
+                <span class="tag">Install globally</span>
+                <button class="copy-btn" type="button" data-copy="npm install -g @watispro1/gitpulse" aria-label="Copy global install command">
+                  <span class="copy-label">Copy</span>
+                </button>
+              </div>
+              <pre class="command-line"><code>npm install -g @watispro1/gitpulse</code></pre>
+            </div>
+          </div>
+
+          <div class="requirements">
+            <span><strong>Needs</strong> Node.js 20.12+</span>
+            <span>Git 2.23+</span>
+            <span>Linux · macOS · Windows</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="features" aria-labelledby="features-title">
+        <div class="wrap">
+          <div class="section-heading">
+            <p class="kicker">What it does</p>
+            <h2 id="features-title">Less guessing. More signal.</h2>
+            <p>Every view reads a bounded slice of local history, so reports stay quick even in large repositories.</p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="3" /><path d="M7 9h4M7 13h10M7 17h7" />
+                </svg>
+              </div>
+              <h3>Dashboard</h3>
+              <p>Today, this week, your streak, a 12-month heatmap, busy hours, top authors and hotspots in one view.</p>
+              <code class="snippet">git-pulse</code>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-4 3V6a2 2 0 0 1 2-2Z" /><path d="M9 9h6M9 13h4" />
+                </svg>
+              </div>
+              <h3>Standup</h3>
+              <p>Turn recent commits into clear bullets. Copy the report to your clipboard in one keypress.</p>
+              <code class="snippet">git-pulse standup --since 7d --copy</code>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 3h11l3 3v15H5z" /><path d="M8 10h8M8 14h8M8 18h5" />
+                </svg>
+              </div>
+              <h3>Changelog drafts</h3>
+              <p>Group commits by type, skip release noise, and write a Markdown draft to the repo when you ask.</p>
+              <code class="snippet">git-pulse changelog --ai --write</code>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3c2 4-2 5-2 8a4 4 0 0 0 8 0c0-2.5-2-4-2-4 0 3-2 4-2 4s1-4-2-8Z" /><path d="M5 20h14" />
+                </svg>
+              </div>
+              <h3>Hotspots</h3>
+              <p>Rank files by churn, size and recency so you know where refactoring time will pay off.</p>
+              <code class="snippet">git-pulse hotspots --top 10</code>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3v12a3 3 0 1 0 3-3H6" /><path d="M18 21V9a3 3 0 1 0-3 3h3" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="6" r="3" />
+                </svg>
+              </div>
+              <h3>Branch review</h3>
+              <p>See what your branch changes before you open a pull request. Compare any two refs or filter stats by author.</p>
+              <code class="snippet">git-pulse review --base main</code>
+            </article>
+
+            <article class="feature-card private">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3 5 6v5c0 4.4 3 8.1 7 9 4-.9 7-4.6 7-9V6l-7-3Z" /><path d="m9 12 2 2 4-4" />
+                </svg>
+              </div>
+              <h3>Private by default</h3>
+              <p>Reads local git only. No account, no telemetry. Cloud AI is used only when you add <code>--ai</code>.</p>
+              <code class="snippet">git-pulse doctor</code>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section commands-section" id="commands" aria-labelledby="commands-title">
+        <div class="wrap">
+          <div class="section-heading row-heading">
+            <div>
+              <p class="kicker">Command deck</p>
+              <h2 id="commands-title">Small commands. Useful answers.</h2>
+              <p>Every reporting command supports <code>--json</code>, and <code>--max-commits</code> raises the history cap when you need more.</p>
+            </div>
+            <a class="text-link" href="docs.html#commands">Full command reference <span aria-hidden="true">→</span></a>
+          </div>
+
+          <div class="command-deck">
+            <div class="command-row">
+              <code>git-pulse</code>
+              <p>Dashboard for the current repository.</p>
+              <span class="mini-tag">default</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse standup</code>
+              <p>Recent commits as standup bullets. Add <code>--ai</code> or <code>--copy</code>.</p>
+              <span class="mini-tag">local first</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse changelog</code>
+              <p>Grouped draft since a tag, date or commit. Add <code>--write</code> to save it.</p>
+              <span class="mini-tag">markdown</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse hotspots</code>
+              <p>Files that change the most, weighted by recency and size.</p>
+              <span class="mini-tag">no AI</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse review</code>
+              <p>Summary of branch changes since <code>main</code> (or <code>--base</code>).</p>
+              <span class="mini-tag new">new</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse compare &lt;from&gt; &lt;to&gt;</code>
+              <p>Commits and files changed in the range <code>from..to</code>.</p>
+              <span class="mini-tag new">new</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse stats</code>
+              <p>History totals for the repo or one author with <code>--author</code>.</p>
+              <span class="mini-tag new">new</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse doctor</code>
+              <p>Checks Node, Git, repo, config and provider setup.</p>
+              <span class="mini-tag new">new</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse init</code>
+              <p>Create your config file with a short walkthrough or flags.</p>
+              <span class="mini-tag new">new</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse completions &lt;shell&gt;</code>
+              <p>Shell completion script for bash, zsh, fish or PowerShell.</p>
+              <span class="mini-tag new">new</span>
+            </div>
+            <div class="command-row">
+              <code>git-pulse config</code>
+              <p>Show or change AI provider, model, key and Ollama URL.</p>
+              <span class="mini-tag">AI setup</span>
+            </div>
+            <div class="command-row">
+              <code>--json</code>
+              <p>One JSON document on stdout for scripts. Warnings stay on stderr.</p>
+              <span class="mini-tag">automation</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="why-title">
+        <div class="wrap">
+          <div class="section-heading">
+            <p class="kicker">Why it stays quick</p>
+            <h2 id="why-title">Bounded by design.</h2>
+          </div>
+          <div class="pillars">
+            <article class="pillar">
+              <p class="pillar-num">200</p>
+              <h3>Commits per dashboard scan</h3>
+              <p>The dashboard and hotspots keep a small default slice. Standup and changelog cap at 500. The heatmap asks git for dates only, capped at 2,000.</p>
+            </article>
+            <article class="pillar">
+              <p class="pillar-num">0</p>
+              <h3>Network calls by default</h3>
+              <p>Normal use runs local git commands only. No update checks, analytics or accounts. AI is lazy-loaded only for <code>--ai</code>.</p>
+            </article>
+            <article class="pillar">
+              <p class="pillar-num">1</p>
+              <h3>Report format, many uses</h3>
+              <p>Read it in the terminal, copy it to the clipboard, save it as Markdown or pipe clean JSON into your own tools.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="cta-band">
+        <div class="wrap cta-inner">
+          <div>
+            <p class="kicker">Ready when you are</p>
+            <h2>Give your repo a quick check-up.</h2>
+            <p>Run it in any local repository. No config file is needed to start.</p>
+          </div>
+          <div class="cta-actions">
+            <div class="command-line solo"><code>npx @watispro1/gitpulse</code></div>
+            <a class="btn btn-primary" href="docs.html">Open the docs</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <div class="footer-brand">
+          <span class="brand-name">git-pulse</span>
+          <p>Your terminal's morning coffee for Git repositories.</p>
+        </div>
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a href="docs.html">Documentation</a>
+          <a href="#commands">Commands</a>
+          <a href="https://github.com/watispro1/git-pulse" rel="noreferrer">GitHub</a>
+          <a href="https://www.npmjs.com/package/@watispro1/gitpulse" rel="noreferrer">npm</a>
+        </nav>
+        <p class="footer-note">MIT © 2026 Alteric Turner · Local only · No telemetry</p>
+      </div>
+    </footer>
+
+    <div id="copy-status" class="sr-only" role="status" aria-live="polite"></div>
+  </body>
+</html>
