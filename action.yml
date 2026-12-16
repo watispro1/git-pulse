@@ -1,0 +1,35 @@
+name: git-pulse PR summary
+description: Post a git-pulse review summary on pull requests.
+inputs:
+  base:
+    description: Base ref or SHA to compare the pull request against.
+    required: false
+    default: main
+  comment:
+    description: Post or update a comment on the pull request.
+    required: false
+    default: 'true'
+  github-token:
+    description: Token used to write the pull request comment.
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Install git-pulse dependencies
+      shell: bash
+      run: npm ci --prefix "$GITHUB_ACTION_PATH"
+    - name: Build git-pulse
+      shell: bash
+      run: npm run build --prefix "$GITHUB_ACTION_PATH"
+    - name: Generate review summary
+      shell: bash
+      env:
+        INPUT_BASE: ${{ inputs.base }}
+      run: node "$GITHUB_ACTION_PATH/dist/index.js" review --base "$INPUT_BASE" --json > "$RUNNER_TEMP/git-pulse-review.json"
+    - name: Post pull request comment
+      if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: node "$GITHUB_ACTION_PATH/scripts/pr-summary.mjs" "$RUNNER_TEMP/git-pulse-review.json"

@@ -23,6 +23,8 @@ Zero config. No telemetry. AI is optional.
 - **Useful in a meeting:** `standup` turns recent commits into review-ready bullets, with or without AI.
 - **Share in one keystroke:** `standup --copy` puts the report on your clipboard.
 - **Honest about debt:** `hotspots` ranks files by churn, size and recency so you know where to spend refactoring time.
+- **Ready for review:** `review` summarizes your branch changes against `main`, `compare` shows commits between two refs, and `stats --author` focuses on one person.
+- **Easy to set up:** `doctor` checks your setup, `init` creates a config file, and `completions` adds shell completion.
 - **Private by default:** local git only. No account, no telemetry, no data leaves the machine unless you pick a cloud AI provider.
 
 ## Requirements
@@ -134,8 +136,11 @@ Default history reads are capped so the CLI stays fast on very large monorepos:
 | --- | --- |
 | `git-pulse` dashboard | 200 commits (plus a date-only query capped at 2,000 for the heatmap) |
 | `git-pulse hotspots` | 200 commits |
+| `git-pulse review` | 200 commits |
 | `git-pulse standup` | 500 commits |
 | `git-pulse changelog` | 500 commits |
+| `git-pulse compare` | 500 commits |
+| `git-pulse stats` | 500 commits |
 
 `--max-commits` overrides the heavy cap for one run. A note appears when a scan is truncated, and the header shows `latest N commits`. The heatmap query asks git for dates only, so it never loads full commit metadata for a year of history.
 
@@ -239,6 +244,88 @@ git-pulse changelog --ai --write       # saves CHANGELOG.draft.md in the repo ro
 
 No AI is used. Lock files, generated bundles and docs are weighted down. The full formula is in [docs/hotspot-score.md](docs/hotspot-score.md).
 
+### `git-pulse review [--base <ref>]`
+
+Summarizes the commits on your branch that are not on the base branch. The default base is `main`, then `master`. Pass `--base` to choose another ref.
+
+```bash
+git-pulse review                   # changes since main (or master)
+git-pulse review --base develop    # changes since develop
+git-pulse review --json
+git-pulse review --max-commits 500
+```
+
+The report shows totals, review focus notes, changed files with churn and optional hotspot scores, authors, and commits. If the branch has no commits ahead of the base, it says so and exits `0`.
+
+### `git-pulse compare <from> <to>`
+
+Shows commits in `from..to`, with totals, changed files, authors and the commit list.
+
+```bash
+git-pulse compare v0.1.0 v0.1.1
+git-pulse compare main feature/login --json
+```
+
+Both refs must exist. The command reads local history only and uses the same 500-commit cap as `changelog`.
+
+### `git-pulse stats [--author <query>] [--since <when>]`
+
+Shows totals, authors, repository areas and top touched files for the scanned history. `--author` matches a name or email address, ignoring case.
+
+```bash
+git-pulse stats
+git-pulse stats --author "Ada"
+git-pulse stats --author "ada@example.com" --since 30d
+git-pulse stats --author "Ada" --json
+```
+
+If no commits match the filter, the report shows zero totals and says so. `--since` accepts the same values as `standup` (`24h`, `7d`, a date and so on).
+
+### `git-pulse doctor`
+
+Checks the local setup without network access or AI calls:
+
+- Node.js version against the package requirement.
+- Git availability.
+- Whether the current directory is a Git repository, plus branch and working tree state.
+- Config file presence and validity.
+- Selected AI provider readiness and optional package availability.
+- Clipboard helper availability on Linux.
+
+```bash
+git-pulse doctor
+git-pulse doctor --json
+```
+
+Warnings do not fail the command. A failed critical check sets exit code `1`.
+
+### `git-pulse init`
+
+Creates a config file at the standard config path with mode `600`. In an interactive terminal it walks through provider, model and an optional hidden API key. In scripts, pass flags instead:
+
+```bash
+git-pulse init
+git-pulse init --provider ollama --model llama3.2
+git-pulse init --provider openai --model gpt-4o-mini
+```
+
+If a config file already exists, `init` keeps it and tells you to use `--force` to overwrite. API keys are never printed.
+
+### `git-pulse completions <shell>`
+
+Prints completion code for `bash`, `zsh`, `fish` or `powershell`.
+
+```bash
+# bash
+eval "$(git-pulse completions bash)"
+
+# zsh
+eval "$(git-pulse completions zsh)"
+
+# fish
+git-pulse completions fish | source
+```
+
 ### `git-pulse config`
 
 ```text
@@ -272,7 +359,7 @@ git-pulse config unset api-key
 
 ### `--json`
 
-All reporting commands accept `--json` (before or after the command). Output is a single JSON document on stdout; warnings stay on stderr.
+All reporting commands accept `--json` (before or after the command), including `review`, `compare`, `stats`, `doctor`, `init`, `completions` and `config`. Output is a single JSON document on stdout; warnings stay on stderr.
 
 ```bash
 git-pulse hotspots --top 3 --json
@@ -362,7 +449,7 @@ Use environment variables and the hidden prompt instead of committing or pasting
 - Empty repository: friendly empty state; other commands explain what is missing.
 - One commit or no commits in the window: valid output, no division by zero.
 - Detached HEAD: shown as `detached at <hash>`.
-- Large repositories: bounded scans (200 for dashboard/hotspots, 500 for standup/changelog, 2,000 dates for the heatmap). A note appears when a heavy scan is truncated; `--max-commits` raises the heavy cap.
+- Large repositories: bounded scans (200 for dashboard/hotspots/review, 500 for standup/changelog/compare/stats, 2,000 dates for the heatmap). A note appears when a heavy scan is truncated; `--max-commits` raises the heavy cap.
 - No file changes in history: hotspot table says so instead of showing an empty table.
 
 ## Development
@@ -385,6 +472,13 @@ Source layout:
 - `src/config` — config file, key resolution, safe views
 
 Pure logic has no rendering imports. Remove a table and its tests still pass.
+
+The static landing page and docs site live in `site/`. Preview them locally with:
+
+```bash
+python3 -m http.server 4173 --directory site
+# open http://localhost:4173/
+```
 
 ## Coding standards
 
@@ -418,8 +512,31 @@ The tape recreates `demo/demo-repo` through `demo/setup-demo.sh` and records the
 
 ## Automation
 
-- `.github/workflows/ci.yml` runs `npm ci`, typecheck, tests and build on Node 20, 22 and 24 for pushes to `main` and pull requests.
+- `.github/workflows/ci.yml` runs `npm ci`, typecheck, tests and build on Linux, Windows and macOS with Node 20, 22 and 24 for pushes to `main` and pull requests. `tests/performance.test.ts` builds a synthetic 4,000-commit repository and guards the 200-commit dashboard read and 2,000-date heatmap read against regressions.
+- `.github/workflows/pr-summary.yml` runs the root composite Action on pull requests. It builds the local package, runs `git-pulse review --base <base SHA> --json`, and posts or updates a summary comment.
 - `.github/workflows/publish.yml` publishes to npm when a GitHub release is published, or when started manually. Add an `NPM_TOKEN` repository secret with publish access. It uses npm provenance and does not run on ordinary pushes.
+
+Use the action in another repository by adding a workflow like this:
+
+```yaml
+name: PR summary
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: watispro1/git-pulse@v0.1.1
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+```
+
+The action inputs are `base` (default `main`), `comment` (default `true`) and `github-token` (defaults to the workflow token). The comment step skips fork pull requests when the token is read-only.
 
 No publish or release is performed by the development workflow itself. The owner controls both.
 
