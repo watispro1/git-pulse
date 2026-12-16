@@ -44,7 +44,7 @@ describe('repository standards', () => {
     };
     expect(pkg.type).toBe('module');
     expect(pkg.bin?.['git-pulse']).toBe('./dist/index.js');
-    expect(readFileSync(resolve('src/index.ts'), 'utf8').split('\n')[0]).toBe(
+    expect(readFileSync(resolve('src/index.ts'), 'utf8').split(/\r?\n/)[0]).toBe(
       '#!/usr/bin/env node',
     );
   });

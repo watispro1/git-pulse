@@ -360,13 +360,14 @@ describe('runReview', () => {
     process.chdir(repo);
 
     const { output } = await withStdout(() => runReview({ base: 'main' }));
-    expect(output).toContain('REVIEW · main..HEAD');
-    expect(output).toContain('SUMMARY');
-    expect(output).toContain('REVIEW FOCUS');
-    expect(output).toContain('CHANGED FILES');
-    expect(output).toContain('src/a.ts');
-    expect(output).toContain('AUTHORS');
-    expect(output).toContain('COMMITS');
-    expect(output).toContain('Local only · no AI · git-pulse');
+    const plain = output.replace(/\u001b\[[0-9;]*m/g, '');
+    expect(plain).toContain('REVIEW · main..HEAD');
+    expect(plain).toContain('SUMMARY');
+    expect(plain).toContain('REVIEW FOCUS');
+    expect(plain).toContain('CHANGED FILES');
+    expect(plain).toContain('src/a.ts');
+    expect(plain).toContain('AUTHORS');
+    expect(plain).toContain('COMMITS');
+    expect(plain).toContain('Local only · no AI · git-pulse');
   });
 });
