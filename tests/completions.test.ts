@@ -13,7 +13,20 @@ describe('shell completions', () => {
       const script = buildCompletionScript(shell);
       expect(script.length).toBeGreaterThan(100);
       expect(script).toContain('git-pulse');
-      for (const command of ['dashboard', 'standup', 'review', 'compare', 'stats', 'doctor', 'init', 'completions']) {
+      for (const command of [
+        'dashboard',
+        'standup',
+        'health',
+        'coupling',
+        'branches',
+        'velocity',
+        'review',
+        'compare',
+        'stats',
+        'doctor',
+        'init',
+        'completions',
+      ]) {
         expect(script).toContain(command);
       }
       expect(script).toContain(shell === 'fish' ? '-l json' : '--json');

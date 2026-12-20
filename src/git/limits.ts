@@ -8,6 +8,9 @@ export const DEFAULT_MAX_COMMITS = {
   hotspots: 200,
   standup: 500,
   changelog: 500,
+  health: 300,
+  coupling: 300,
+  velocity: 500,
 } as const;
 
 /** Lightweight date-only query used for the 12-month heatmap. */

@@ -1,8 +1,9 @@
 import { basename } from 'node:path';
-import type { RepoSnapshot } from '../git/types.js';
+import type { RepoSnapshot, WorkingTreeStatus } from '../git/types.js';
 import type { Heatmap } from '../metrics/heatmap.js';
+import type { HealthGrade } from '../metrics/health.js';
 import type { Hotspot } from '../metrics/hotspots.js';
-import type { AuthorStat, DayCount, HourBucket, Totals } from '../metrics/stats.js';
+import type { AuthorStat, CategoryStat, DayCount, HourBucket, Totals } from '../metrics/stats.js';
 import type { StreakSummary } from '../metrics/streaks.js';
 import {
   formatDelta,
@@ -31,6 +32,9 @@ export interface DashboardView {
   authors: AuthorStat[];
   hours: HourBucket[];
   hotspots: Hotspot[];
+  workingTree?: WorkingTreeStatus;
+  commitTypes?: CategoryStat[];
+  healthSummary?: { score: number; grade: HealthGrade; busFactor: number };
 }
 
 function repoName(repo: RepoSnapshot): string {
@@ -42,6 +46,16 @@ function branchLabel(repo: RepoSnapshot): string {
     return theme.warn(`detached at ${repo.head ?? 'unknown'}`);
   }
   return theme.accent(repo.branch ?? 'unknown branch');
+}
+
+function workingTreeLabel(status?: WorkingTreeStatus): string | null {
+  if (!status) return null;
+  if (status.clean) return pc.green('clean');
+  const parts: string[] = [];
+  if (status.staged > 0) parts.push(pc.green(`${status.staged} staged`));
+  if (status.unstaged > 0) parts.push(pc.yellow(`${status.unstaged} modified`));
+  if (status.untracked > 0) parts.push(pc.dim(`${status.untracked} untracked`));
+  return parts.join(pc.dim(' · '));
 }
 
 function headerLines(view: DashboardView, width: number): string[] {
@@ -57,6 +71,8 @@ function headerLines(view: DashboardView, width: number): string[] {
       : plural(view.repo.scannedCommits, 'commit'),
   );
   stats.push(`${view.totals.activeDays} active days`);
+  const tree = workingTreeLabel(view.workingTree);
+  if (tree) stats.push(tree);
 
   return [
     `  ${pc.dim(`╭${'─'.repeat(boxWidth)}╮`)}`,
@@ -154,10 +170,27 @@ export function renderDashboard(view: DashboardView, options: { width?: number }
 
   const weekDays = view.daily.slice(-7);
   const weekTotal = weekDays.reduce((total, day) => total + day.commits, 0);
+  const healthBadge = view.healthSummary
+    ? `    ${pc.dim('HEALTH')} ${
+        view.healthSummary.grade === 'A' || view.healthSummary.grade === 'B'
+          ? pc.green(pc.bold(`${view.healthSummary.score} (${view.healthSummary.grade})`))
+          : view.healthSummary.grade === 'C'
+            ? pc.yellow(pc.bold(`${view.healthSummary.score} (${view.healthSummary.grade})`))
+            : pc.red(pc.bold(`${view.healthSummary.score} (${view.healthSummary.grade})`))
+      } ${pc.dim(`· bus ${view.healthSummary.busFactor}`)}`
+    : '';
   lines.push(
-    `  ${pc.dim('LAST 7 DAYS')}  ${theme.accent(sparkline(weekDays.map((day) => day.commits)))}  ${pc.dim(`${weekTotal} commits`)}`,
+    `  ${pc.dim('LAST 7 DAYS')}  ${theme.accent(sparkline(weekDays.map((day) => day.commits)))}  ${pc.dim(`${weekTotal} commits`)}${healthBadge}`,
     '',
   );
+
+  if (view.commitTypes && view.commitTypes.length > 0) {
+    const mix = view.commitTypes
+      .slice(0, 5)
+      .map((item) => `${pc.bold(item.category)} ${pc.dim(`${item.share}%`)}`)
+      .join(pc.dim(' · '));
+    lines.push(`  ${pc.dim('COMMIT MIX')}   ${mix}`, '');
+  }
 
   lines.push(
     sectionHeader(

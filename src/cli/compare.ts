@@ -2,12 +2,13 @@ import { resolveShortHash } from '../git/repository.js';
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
 import { buildCompareSummary } from '../metrics/compare.js';
 import { renderCompareReport } from '../ui/compare.js';
-import { CliError, printJson, repoJson, requireRepo } from './common.js';
+import { CliError, printJson, repoJson, requireRepo, resolveCwd } from './common.js';
 import { commitJson } from './serialize.js';
 
 export interface CompareOptions {
   json?: boolean;
   maxCommits?: number;
+  cwd?: string;
 }
 
 export async function runCompare(
@@ -16,6 +17,7 @@ export async function runCompare(
   options: CompareOptions = {},
 ): Promise<void> {
   const json = Boolean(options.json);
+  const cwd = resolveCwd(options.cwd);
 
   if (!from || !to) {
     throw new CliError(
@@ -28,7 +30,7 @@ export async function runCompare(
     ['from', from],
     ['to', to],
   ] as const) {
-    const resolved = await resolveShortHash(ref);
+    const resolved = await resolveShortHash(ref, cwd);
     if (!resolved) {
       throw new CliError(
         `Cannot resolve ${label} ref "${ref}".`,
@@ -39,6 +41,7 @@ export async function runCompare(
 
   const snapshot = await requireRepo(
     {
+      cwd,
       range: `${from}..${to}`,
       maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.changelog,
     },

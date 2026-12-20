@@ -29,7 +29,12 @@ export function positiveInt(value: string): number {
 export function addCommonOptions(command: Command): Command {
   return command
     .option('--json', 'print machine-readable JSON')
-    .option('--max-commits <n>', 'stop after N commits', positiveInt);
+    .option('--max-commits <n>', 'stop after N commits', positiveInt)
+    .option('-C, --cwd <path>', 'run against a repository at another path');
+}
+
+export function resolveCwd(cwd?: string): string {
+  return cwd?.trim() ? cwd.trim() : process.cwd();
 }
 
 export function canUseClack(): boolean {

@@ -12,7 +12,15 @@ import {
 } from '../metrics/changelog.js';
 import { parseSince } from '../metrics/ranges.js';
 import { renderChangelogReport } from '../ui/reports.js';
-import { aiFailure, CliError, printJson, repoJson, requireRepo, warnAI } from './common.js';
+import {
+  aiFailure,
+  CliError,
+  printJson,
+  repoJson,
+  requireRepo,
+  resolveCwd,
+  warnAI,
+} from './common.js';
 
 export interface ChangelogOptions {
   since?: string;
@@ -20,6 +28,7 @@ export interface ChangelogOptions {
   write?: boolean;
   json?: boolean;
   maxCommits?: number;
+  cwd?: string;
 }
 
 interface ResolvedRange {
@@ -87,11 +96,12 @@ function renderAiSections(output: ChangelogOutput): string {
 
 export async function runChangelog(options: ChangelogOptions): Promise<void> {
   const json = Boolean(options.json);
-  const cwd = process.cwd();
+  const cwd = resolveCwd(options.cwd);
   const resolved = await resolveRange(cwd, options.since);
 
   const snapshot = await requireRepo(
     {
+      cwd,
       range: resolved.range,
       since: resolved.since,
       maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.changelog,

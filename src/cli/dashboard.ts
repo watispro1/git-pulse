@@ -1,28 +1,33 @@
 import { DEFAULT_MAX_COMMITS, HEATMAP_MAX_COMMITS } from '../git/limits.js';
-import { readCommitDates } from '../git/repository.js';
+import { readCommitDates, readWorkingTreeStatus } from '../git/repository.js';
+import { classifySubject } from '../metrics/changelog.js';
+import { buildHealthReport } from '../metrics/health.js';
 import { buildHeatmap, type HeatmapDay } from '../metrics/heatmap.js';
 import { collectFileChurn, rankHotspots } from '../metrics/hotspots.js';
 import { computeStreak, dayKey, startOfDay } from '../metrics/streaks.js';
 import {
   busiestHours,
   commitsBetween,
+  commitTypeBreakdown,
   dailyCounts,
   summarize,
   topAuthors,
 } from '../metrics/stats.js';
 import { readFileSizes } from '../git/file-signals.js';
 import { renderDashboard, renderEmptyDashboard } from '../ui/dashboard.js';
-import { printJson, repoJson, requireRepo, type RepoJson } from './common.js';
+import { printJson, repoJson, requireRepo, resolveCwd, type RepoJson } from './common.js';
 
 export interface DashboardOptions {
   json?: boolean;
   maxCommits?: number;
+  cwd?: string;
 }
 
 export async function runDashboard(options: DashboardOptions): Promise<void> {
   const json = Boolean(options.json);
+  const cwd = resolveCwd(options.cwd);
   const snapshot = await requireRepo(
-    { maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.dashboard },
+    { cwd, maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.dashboard },
     { json },
   );
 
@@ -30,14 +35,22 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
   const todayStart = startOfDay(now);
   const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
 
-  // The dashboard body uses a small commit slice. The heatmap asks only for
-  // dates, with its own higher but still bounded cap.
+  // The dashboard body uses a small commit slice. Run the date-only heatmap
+  // query, working-tree status, and file sizes concurrently for low latency.
   const heatmapStart = new Date(now.getFullYear(), now.getMonth() - 11, 1);
-  const heatmapDates = await readCommitDates({
-    cwd: snapshot.root,
-    since: heatmapStart,
-    maxCommits: HEATMAP_MAX_COMMITS,
-  });
+  const churnCandidates = collectFileChurn(snapshot.commits).slice(0, 60);
+  const [heatmapDates, workingTree, sizes] = await Promise.all([
+    readCommitDates({
+      cwd: snapshot.root,
+      since: heatmapStart,
+      maxCommits: HEATMAP_MAX_COMMITS,
+    }),
+    readWorkingTreeStatus(snapshot.root),
+    readFileSizes(
+      snapshot.root,
+      churnCandidates.map((file) => file.path),
+    ),
+  ]);
   const datedCommits = heatmapDates.map((date) => ({ date }));
 
   const todayCommits = commitsBetween(snapshot.commits, todayStart, now);
@@ -51,16 +64,24 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
   const heatmap = buildHeatmap(datedCommits, { now, months: 12 });
   const authors = topAuthors(snapshot.commits, 5);
   const hours = busiestHours(snapshot.commits);
+  const commitTypes = commitTypeBreakdown(snapshot.commits, classifySubject);
 
-  const churnCandidates = collectFileChurn(snapshot.commits).slice(0, 60);
-  const sizes = await readFileSizes(
-    snapshot.root,
-    churnCandidates.map((file) => file.path),
-  );
   const hotspots = rankHotspots(
     churnCandidates.map((file) => ({ ...file, lines: sizes.get(file.path) })),
     { top: 5, now },
   );
+
+  const health = buildHealthReport({
+    commits: snapshot.commits,
+    hotspots,
+    workingTree,
+    now,
+  });
+  const healthSummary = {
+    score: health.score,
+    grade: health.grade,
+    busFactor: health.busFactor,
+  };
 
   if (json) {
     const repo: RepoJson = repoJson(snapshot);
@@ -68,6 +89,9 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
       command: 'dashboard',
       generatedAt: now.toISOString(),
       repo,
+      workingTree,
+      health: healthSummary,
+      commitTypes,
       totals,
       today,
       week,
@@ -121,6 +145,9 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
         authors,
         hours,
         hotspots,
+        workingTree,
+        commitTypes,
+        healthSummary,
       },
       { width: process.stdout.columns ?? 120 },
     ),

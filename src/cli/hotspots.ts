@@ -1,28 +1,42 @@
 import { readFileSizes } from '../git/file-signals.js';
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
 import { collectFileChurn, rankHotspots } from '../metrics/hotspots.js';
+import { parseSince } from '../metrics/ranges.js';
 import { summarize } from '../metrics/stats.js';
 import { renderHotspotsReport } from '../ui/reports.js';
 import { hotspotJson } from './serialize.js';
-import { printJson, repoJson, requireRepo } from './common.js';
+import { printJson, repoJson, requireRepo, resolveCwd } from './common.js';
 
 export interface HotspotsOptions {
   top?: number;
+  since?: string;
+  path?: string;
   json?: boolean;
   maxCommits?: number;
+  cwd?: string;
 }
 
 export async function runHotspots(options: HotspotsOptions): Promise<void> {
   const json = Boolean(options.json);
+  const cwd = resolveCwd(options.cwd);
   const top = options.top ?? 10;
   const now = new Date();
+  const window = options.since ? parseSince(options.since, now) : null;
+  const pathPrefix = options.path?.trim().replace(/\\/g, '/').replace(/^\.\//, '');
 
   const snapshot = await requireRepo(
-    { maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.hotspots },
+    {
+      cwd,
+      since: window?.date,
+      maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.hotspots,
+    },
     { json },
   );
 
-  const churn = collectFileChurn(snapshot.commits);
+  const allChurn = collectFileChurn(snapshot.commits);
+  const churn = pathPrefix
+    ? allChurn.filter((file) => file.path.startsWith(pathPrefix))
+    : allChurn;
   const candidates = churn.slice(0, 100);
   const sizes = await readFileSizes(
     snapshot.root,
@@ -39,6 +53,8 @@ export async function runHotspots(options: HotspotsOptions): Promise<void> {
       command: 'hotspots',
       generatedAt: now.toISOString(),
       repo: repoJson(snapshot),
+      ...(window ? { since: window.date.toISOString(), rangeLabel: window.label } : {}),
+      ...(pathPrefix ? { pathFilter: pathPrefix } : {}),
       totals: summarize(snapshot.commits),
       scannedFiles: churn.length,
       hotspots: hotspots.map(hotspotJson),

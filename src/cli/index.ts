@@ -5,12 +5,19 @@ import { addCommonOptions, parseTop, positiveInt, printError } from './common.js
 const EXAMPLES = `
 Examples:
   git-pulse                              dashboard for the current repo
+  git-pulse -C /path/to/repo             run against another repo path
   git-pulse standup --since 7d           local standup bullets
+  git-pulse standup --author me --format slack --copy
+                                         your standup formatted for Slack
   git-pulse standup --since 7d --ai      AI standup (needs a provider)
-  git-pulse standup --since 7d --copy    copy the report to the clipboard
   git-pulse changelog --since v1.0.0     grouped draft
   git-pulse changelog --ai --write       semantic draft saved to CHANGELOG.draft.md
-  git-pulse hotspots --top 10            ranked churn table
+  git-pulse hotspots --top 10 --path src/
+                                         ranked churn table for src/
+  git-pulse health                       0-100 repo health score & bus factor
+  git-pulse coupling --top 10            files that repeatedly change together
+  git-pulse branches --stale-days 30     branch age, ahead/behind & stale flags
+  git-pulse velocity --weeks 8           weekly commit cadence & trend
   git-pulse review --base main           changes on this branch for review
   git-pulse compare v0.1.0 v0.1.1        commits between two refs
   git-pulse stats --author "Ada"         stats for one author
@@ -18,7 +25,6 @@ Examples:
   git-pulse init                         create a config file
   git-pulse completions bash             print shell completion code
   git-pulse config                       show settings
-  git-pulse config setup                 interactive AI setup
   git-pulse --json                       dashboard as JSON`;
 
 export async function runCli(argv: string[] = process.argv): Promise<void> {
@@ -31,6 +37,7 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
     .version(VERSION, '-v, --version')
     .option('--json', 'print machine-readable JSON')
     .option('--max-commits <n>', 'stop after N commits', positiveInt)
+    .option('-C, --cwd <path>', 'run against a repository at another path')
     .showHelpAfterError('(run git-pulse --help for more)')
     .addHelpText('after', EXAMPLES);
 
@@ -53,6 +60,8 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
       .description('Turn recent commits into standup bullets'),
   )
     .option('--since <when>', 'window: 24h, 7d, or a date', '24h')
+    .option('--author <query>', 'filter by author name, email, or "me"')
+    .option('--format <format>', 'output format: terminal, markdown, or slack', 'terminal')
     .option('--ai', 'use the configured AI provider')
     .option('--copy', 'copy the report to the system clipboard');
   standup.action(async () => {
@@ -75,10 +84,57 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
 
   const hotspots = addCommonOptions(
     program.command('hotspots').description('Rank files by churn and size'),
-  ).option('--top <n>', 'number of files to show', parseTop, 10);
+  )
+    .option('--top <n>', 'number of files to show', parseTop, 10)
+    .option('--since <when>', 'window: 24h, 7d, 30d, or a date')
+    .option('--path <prefix>', 'filter files by path prefix (for example src/)');
   hotspots.action(async () => {
     const { runHotspots } = await import('./hotspots.js');
     await runHotspots(hotspots.optsWithGlobals());
+  });
+
+  const health = addCommonOptions(
+    program
+      .command('health')
+      .description('Score repository health (0-100), bus factor and knowledge silos'),
+  ).option('--stale-days <n>', 'days before a branch is considered stale', positiveInt, 30);
+  health.action(async () => {
+    const { runHealth } = await import('./health.js');
+    await runHealth(health.optsWithGlobals());
+  });
+
+  const coupling = addCommonOptions(
+    program
+      .command('coupling')
+      .description('Find files that repeatedly change together in commits'),
+  )
+    .option('--top <n>', 'number of file pairs to show', parseTop, 10)
+    .option('--min-commits <n>', 'minimum shared commits per pair', positiveInt, 2);
+  coupling.action(async () => {
+    const { runCoupling } = await import('./coupling.js');
+    await runCoupling(coupling.optsWithGlobals());
+  });
+
+  const branches = addCommonOptions(
+    program
+      .command('branches')
+      .description('Inspect local branch age, ahead/behind status and stale branches'),
+  )
+    .option('--base <ref>', 'base branch to compare against (default: main, then master)')
+    .option('--stale-days <n>', 'days before a branch is considered stale', positiveInt, 30);
+  branches.action(async () => {
+    const { runBranches } = await import('./branches.js');
+    await runBranches(branches.optsWithGlobals());
+  });
+
+  const velocity = addCommonOptions(
+    program
+      .command('velocity')
+      .description('Track weekly commit velocity, churn and momentum trend'),
+  ).option('--weeks <n>', 'number of weeks to inspect (2-26)', positiveInt, 8);
+  velocity.action(async () => {
+    const { runVelocity } = await import('./velocity.js');
+    await runVelocity(velocity.optsWithGlobals());
   });
 
   const review = addCommonOptions(

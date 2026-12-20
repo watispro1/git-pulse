@@ -1,8 +1,9 @@
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
+import { readGitUserIdentity } from '../git/repository.js';
 import { buildAuthorStats } from '../metrics/author-stats.js';
 import { parseSince, type ParsedSince } from '../metrics/ranges.js';
 import { renderStatsReport } from '../ui/stats.js';
-import { printJson, repoJson, requireRepo } from './common.js';
+import { CliError, printJson, repoJson, requireRepo, resolveCwd } from './common.js';
 import { commitJson } from './serialize.js';
 
 export interface StatsOptions {
@@ -10,10 +11,12 @@ export interface StatsOptions {
   since?: string;
   json?: boolean;
   maxCommits?: number;
+  cwd?: string;
 }
 
 export async function runStats(options: StatsOptions = {}): Promise<void> {
   const json = Boolean(options.json);
+  const cwd = resolveCwd(options.cwd);
   const now = new Date();
 
   let window: ParsedSince | null = null;
@@ -23,13 +26,26 @@ export async function runStats(options: StatsOptions = {}): Promise<void> {
 
   const snapshot = await requireRepo(
     {
+      cwd,
       ...(window ? { since: window.date } : {}),
       maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.standup,
     },
     { json },
   );
 
-  const stats = buildAuthorStats(snapshot.commits, options.author);
+  let authorQuery = options.author?.trim();
+  if (authorQuery?.toLowerCase() === 'me') {
+    const identity = await readGitUserIdentity(snapshot.root);
+    authorQuery = identity.email ?? identity.name ?? undefined;
+    if (!authorQuery) {
+      throw new CliError(
+        'Could not resolve `--author me` because git user.name and user.email are not set.',
+        'Set them with `git config user.name` / `git config user.email`, or pass an explicit name/email.',
+      );
+    }
+  }
+
+  const stats = buildAuthorStats(snapshot.commits, authorQuery);
   const rangeLabel =
     window?.label ??
     (snapshot.truncated

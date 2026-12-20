@@ -32,4 +32,24 @@ export interface RepoSnapshot {
   maxCommits: number;
 }
 
+export interface WorkingTreeStatus {
+  clean: boolean;
+  staged: number;
+  unstaged: number;
+  untracked: number;
+}
+
+export interface LocalBranch {
+  name: string;
+  current: boolean;
+  shortHash: string;
+  lastCommitDate: Date;
+  lastAuthor: string;
+  lastSubject: string;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  mergedIntoBase: boolean;
+}
+
 export type ProviderName = 'ollama' | 'openai' | 'anthropic' | 'google';

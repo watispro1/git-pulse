@@ -156,3 +156,45 @@ export function buildStandupBullets(input: StandupInput): string[] {
 
   return bullets;
 }
+
+export type StandupFormat = 'terminal' | 'markdown' | 'slack';
+
+export function isStandupFormat(value: string): value is StandupFormat {
+  return value === 'terminal' || value === 'markdown' || value === 'slack';
+}
+
+/** Format standup bullets as plain Markdown or Slack mrkdwn for easy pasting. */
+export function formatStandupText(input: {
+  format: 'markdown' | 'slack';
+  repoName: string;
+  branch: string | null;
+  rangeLabel: string;
+  bullets: readonly string[];
+  totals: Totals;
+  authorFilter?: string;
+}): string {
+  const { format, repoName, branch, rangeLabel, bullets, totals, authorFilter } = input;
+  const branchText = branch ?? 'detached';
+  const authorNote = authorFilter ? ` · ${authorFilter}` : '';
+  const summaryLine = `${totals.commits} commits · ${totals.filesChanged} files · +${totals.insertions.toLocaleString('en-US')} / -${totals.deletions.toLocaleString('en-US')}`;
+
+  if (format === 'slack') {
+    const lines = [
+      `*Standup · ${rangeLabel}* (\`${repoName}\` · \`${branchText}\`${authorNote})`,
+      '',
+      ...bullets.map((b) => `• ${b}`),
+      '',
+      `_${summaryLine}_`,
+    ];
+    return `${lines.join('\n')}\n`;
+  }
+
+  const lines = [
+    `## Standup · ${rangeLabel}`,
+    '',
+    `> \`${repoName}\` · \`${branchText}\`${authorNote} · ${summaryLine}`,
+    '',
+    ...bullets.map((b) => `- ${b}`),
+  ];
+  return `${lines.join('\n')}\n`;
+}

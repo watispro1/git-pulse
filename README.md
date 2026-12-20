@@ -19,11 +19,12 @@ Zero config. No telemetry. AI is optional.
 
 ## Why git-pulse
 
-- **Instant:** one command shows today, this week, your streak, a 12-month heatmap, busy hours and the files that churn the most.
-- **Useful in a meeting:** `standup` turns recent commits into review-ready bullets, with or without AI.
-- **Share in one keystroke:** `standup --copy` puts the report on your clipboard.
-- **Honest about debt:** `hotspots` ranks files by churn, size and recency so you know where to spend refactoring time.
+- **Instant:** one command shows today, this week, your streak, working-tree status, health grade, commit mix, a 12-month heatmap, busy hours and the files that churn the most.
+- **Useful in a meeting:** `standup` turns recent commits into review-ready bullets (`--author me`, `--format slack|markdown`, `--copy`, or `--ai`).
+- **Actionable architecture signals:** `health` scores repository health (0–100, bus factor & knowledge silos), `coupling` detects files that repeatedly change together, `velocity` tracks weekly commit momentum, and `branches` flags stale/merged local branches.
+- **Honest about debt:** `hotspots` ranks files by churn, size and recency with optional `--since` and `--path` filters.
 - **Ready for review:** `review` summarizes your branch changes against `main`, `compare` shows commits between two refs, and `stats --author` focuses on one person.
+- **Works anywhere:** pass `-C, --cwd <path>` on any command to inspect another repository without `cd`ing into it.
 - **Easy to set up:** `doctor` checks your setup, `init` creates a config file, and `completions` adds shell completion.
 - **Private by default:** local git only. No account, no telemetry, no data leaves the machine unless you pick a cloud AI provider.
 
@@ -137,18 +138,21 @@ Default history reads are capped so the CLI stays fast on very large monorepos:
 | `git-pulse` dashboard | 200 commits (plus a date-only query capped at 2,000 for the heatmap) |
 | `git-pulse hotspots` | 200 commits |
 | `git-pulse review` | 200 commits |
+| `git-pulse health` | 300 commits |
+| `git-pulse coupling` | 300 commits |
 | `git-pulse standup` | 500 commits |
 | `git-pulse changelog` | 500 commits |
 | `git-pulse compare` | 500 commits |
 | `git-pulse stats` | 500 commits |
+| `git-pulse velocity` | 500 commits |
 
 `--max-commits` overrides the heavy cap for one run. A note appears when a scan is truncated, and the header shows `latest N commits`. The heatmap query asks git for dates only, so it never loads full commit metadata for a year of history.
 
 On a synthetic 5,000-commit, 200-file repository (Node 24, warm cache), the dashboard completed in about 164 ms, `standup` in 130 ms and `hotspots` in 126 ms. Timings depend on the machine and the repository.
 
-### `git-pulse standup [--since 24h|7d|<date>] [--ai] [--copy]`
+### `git-pulse standup [--since 24h|7d|<date>] [--author <query|me>] [--format terminal|markdown|slack] [--ai] [--copy]`
 
-Local bullets are deterministic: the same commits always give the same report. If no AI is configured, the report includes formatted, grouped commit subjects as a clean fallback.
+Local bullets are deterministic: the same commits always give the same report. Filter to your own commits with `--author me` (uses your `git config` identity), or format directly for Slack/Markdown with `--format slack` or `--format markdown`. If no AI is configured, the report includes formatted, grouped commit subjects as a clean fallback.
 
 ```text
   STANDUP · last 7 days
@@ -225,7 +229,7 @@ git-pulse changelog --ai --write       # saves CHANGELOG.draft.md in the repo ro
 
 `--ai` asks the model to merge related commits into semantic groups. The local grouping is still what you fall back to.
 
-### `git-pulse hotspots [--top 10]`
+### `git-pulse hotspots [--top 10] [--since <when>] [--path <prefix>]`
 
 ```text
   HOTSPOTS
@@ -242,7 +246,49 @@ git-pulse changelog --ai --write       # saves CHANGELOG.draft.md in the repo ro
   Score: 40% churn, 25% commits, 20% recency, 15% size, weighted by file type. See docs/hotspot-score.md.
 ```
 
-No AI is used. Lock files, generated bundles and docs are weighted down. The full formula is in [docs/hotspot-score.md](docs/hotspot-score.md).
+No AI is used. Lock files, generated bundles and docs are weighted down. Filter by time window (`--since 30d`) or folder (`--path src/`). The full formula is in [docs/hotspot-score.md](docs/hotspot-score.md).
+
+### `git-pulse health [--stale-days 30]`
+
+Computes a transparent **0–100 Repository Health Score (Grade A–F)** across five weighted dimensions:
+
+- **Bus Factor (25%):** minimum contributors covering 50% of commits, plus knowledge silos (high-churn files owned >= 80% by one author).
+- **Commit Hygiene (20%):** Conventional Commit adoption, descriptive subjects and WIP noise ratio.
+- **Hotspot Balance (20%):** high-risk churn concentration.
+- **Activity Cadence (20%):** recent 14-day activity vs prior 14 days.
+- **Repo Hygiene (15%):** working-tree cleanliness and stale/merged local branches.
+
+```bash
+git-pulse health
+git-pulse health --stale-days 14 --json
+```
+
+### `git-pulse coupling [--top 10] [--min-commits 2]`
+
+Detects **temporal (change) coupling** — pairs of files that repeatedly change together in the same commits. Flags cross-directory hidden coupling and skips large bulk/formatting commits (> 40 files) so noise stays out.
+
+```bash
+git-pulse coupling
+git-pulse coupling --top 15 --min-commits 3 --json
+```
+
+### `git-pulse branches [--base <ref>] [--stale-days 30]`
+
+Inspects local branches with status (`current`, `active`, `merged`, `stale`), ahead/behind counts relative to `main`/`master`, last commit age and author. Highlights branches already merged and safe to prune.
+
+```bash
+git-pulse branches
+git-pulse branches --stale-days 14 --json
+```
+
+### `git-pulse velocity [--weeks 8]`
+
+Tracks weekly commit cadence, lines added/removed, active contributors and momentum trend (`accelerating`, `steady`, or `cooling`) over the last 2–26 weeks.
+
+```bash
+git-pulse velocity
+git-pulse velocity --weeks 12 --json
+```
 
 ### `git-pulse review [--base <ref>]`
 

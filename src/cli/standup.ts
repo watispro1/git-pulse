@@ -1,38 +1,83 @@
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
+import { readGitUserIdentity } from '../git/repository.js';
+import { filterCommitsByAuthor } from '../metrics/author-stats.js';
 import { parseSince, windowDays } from '../metrics/ranges.js';
-import { buildStandupBullets, repositoryAreas } from '../metrics/standup.js';
+import {
+  buildStandupBullets,
+  formatStandupText,
+  isStandupFormat,
+  repositoryAreas,
+  type StandupFormat,
+} from '../metrics/standup.js';
 import { summarize, topAuthors } from '../metrics/stats.js';
 import { stripAnsi } from '../ui/format.js';
 import { renderStandupReport } from '../ui/reports.js';
 import { pc } from '../ui/theme.js';
-import { aiFailure, printJson, repoJson, requireRepo, warnAI } from './common.js';
+import {
+  aiFailure,
+  CliError,
+  printJson,
+  repoJson,
+  requireRepo,
+  resolveCwd,
+  warnAI,
+} from './common.js';
 import { commitJson } from './serialize.js';
 
 export interface StandupOptions {
   since?: string;
+  author?: string;
+  format?: string;
   ai?: boolean;
   copy?: boolean;
   json?: boolean;
   maxCommits?: number;
+  cwd?: string;
 }
 
 export async function runStandup(options: StandupOptions): Promise<void> {
   const json = Boolean(options.json);
+  const cwd = resolveCwd(options.cwd);
   const now = new Date();
   const window = parseSince(options.since ?? '24h', now);
 
+  const rawFormat = (options.format ?? 'terminal').toLowerCase();
+  if (!isStandupFormat(rawFormat)) {
+    throw new CliError(
+      `Unsupported standup format "${options.format}".`,
+      'Choose one of: terminal, markdown, slack.',
+    );
+  }
+  const format: StandupFormat = rawFormat;
+
   const snapshot = await requireRepo(
-    { since: window.date, maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.standup },
+    { cwd, since: window.date, maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.standup },
     { json },
   );
 
-  const totals = summarize(snapshot.commits);
-  const authors = topAuthors(snapshot.commits, 3);
-  const areas = repositoryAreas(snapshot.commits, 3);
+  let authorQuery = options.author?.trim();
+  if (authorQuery?.toLowerCase() === 'me') {
+    const identity = await readGitUserIdentity(snapshot.root);
+    authorQuery = identity.email ?? identity.name ?? undefined;
+    if (!authorQuery) {
+      throw new CliError(
+        'Could not resolve `--author me` because git user.name and user.email are not set.',
+        'Set them with `git config user.name` / `git config user.email`, or pass an explicit name/email.',
+      );
+    }
+  }
+
+  const commits = authorQuery
+    ? filterCommitsByAuthor(snapshot.commits, authorQuery)
+    : snapshot.commits;
+
+  const totals = summarize(commits);
+  const authors = topAuthors(commits, 3);
+  const areas = repositoryAreas(commits, 3);
   const days = windowDays(window.date, now);
 
   let bullets = buildStandupBullets({
-    commits: snapshot.commits,
+    commits,
     totals,
     authors,
     areas,
@@ -51,7 +96,7 @@ export async function runStandup(options: StandupOptions): Promise<void> {
     error?: string;
   } = { requested: Boolean(options.ai), used: false };
 
-  if (options.ai && snapshot.commits.length > 0) {
+  if (options.ai && commits.length > 0) {
     try {
       const [{ loadConfig }, provider, prompts, schemas] = await Promise.all([
         import('../config/config.js'),
@@ -72,7 +117,7 @@ export async function runStandup(options: StandupOptions): Promise<void> {
           branch: snapshot.branch,
           rangeLabel: window.label,
           totals,
-          commits: snapshot.commits,
+          commits,
         }),
       );
 
@@ -89,13 +134,25 @@ export async function runStandup(options: StandupOptions): Promise<void> {
   }
 
   const aiLabel = ai.used && ai.provider ? `${ai.provider}/${ai.model}` : null;
-  const report = renderStandupReport({
-    repo: snapshot,
-    rangeLabel: window.label,
-    bullets,
-    totals,
-    aiLabel,
-  });
+  const repoInfo = repoJson(snapshot);
+  const report =
+    format === 'terminal'
+      ? renderStandupReport({
+          repo: snapshot,
+          rangeLabel: authorQuery ? `${window.label} · ${authorQuery}` : window.label,
+          bullets,
+          totals,
+          aiLabel,
+        })
+      : formatStandupText({
+          format,
+          repoName: repoInfo.name,
+          branch: snapshot.branch,
+          rangeLabel: window.label,
+          bullets,
+          totals,
+          authorFilter: authorQuery,
+        });
 
   const copy: { requested: boolean; ok: boolean | null; error?: string } = {
     requested: Boolean(options.copy),
@@ -120,7 +177,9 @@ export async function runStandup(options: StandupOptions): Promise<void> {
     printJson({
       command: 'standup',
       generatedAt: now.toISOString(),
-      repo: repoJson(snapshot),
+      repo: repoInfo,
+      format,
+      ...(authorQuery ? { authorFilter: authorQuery } : {}),
       range: {
         since: window.date.toISOString(),
         until: now.toISOString(),
@@ -133,7 +192,7 @@ export async function runStandup(options: StandupOptions): Promise<void> {
       copy,
       authors,
       areas,
-      commits: snapshot.commits.map(commitJson),
+      commits: commits.map(commitJson),
     });
     return;
   }

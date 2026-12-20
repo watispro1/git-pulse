@@ -62,12 +62,16 @@
             <a href="#standup">standup</a>
             <a href="#changelog">changelog</a>
             <a href="#hotspots">hotspots</a>
-            <a href="#review">review <span class="nav-new">new</span></a>
-            <a href="#compare">compare <span class="nav-new">new</span></a>
-            <a href="#stats">stats <span class="nav-new">new</span></a>
-            <a href="#doctor">doctor <span class="nav-new">new</span></a>
-            <a href="#init">init <span class="nav-new">new</span></a>
-            <a href="#completions">completions <span class="nav-new">new</span></a>
+            <a href="#health">health <span class="nav-new">new</span></a>
+            <a href="#coupling">coupling <span class="nav-new">new</span></a>
+            <a href="#branches">branches <span class="nav-new">new</span></a>
+            <a href="#velocity">velocity <span class="nav-new">new</span></a>
+            <a href="#review">review</a>
+            <a href="#compare">compare</a>
+            <a href="#stats">stats</a>
+            <a href="#doctor">doctor</a>
+            <a href="#init">init</a>
+            <a href="#completions">completions</a>
             <a href="#config">config</a>
           </div>
           <div class="nav-group">
@@ -93,7 +97,7 @@
             unless you ask for AI output and choose a cloud provider.
           </p>
           <div class="docs-meta">
-            <span>Version 0.2.0</span>
+            <span>Version 0.3.0</span>
             <span>Node.js 20.12+</span>
             <span>Git 2.23+</span>
           </div>
@@ -210,9 +214,46 @@ git-pulse changelog --ai --write</code></pre>
             <p>Rank files by churn, size and recency. Lock files, generated bundles and docs are weighted down. No AI is used.</p>
             <div class="code-block">
               <pre><code>git-pulse hotspots --top 10
+git-pulse hotspots --since 30d --path src/
 git-pulse hotspots --top 3 --json</code></pre>
             </div>
             <p><code>--top &lt;n&gt;</code> accepts 1 to 100 files. The score formula is in <code>docs/hotspot-score.md</code>.</p>
+          </article>
+
+          <article class="doc-command" id="health">
+            <h3><code>git-pulse health</code> <span class="badge-new">new</span></h3>
+            <p>Score repository health from 0 to 100 (Grade A–F) across bus factor, commit hygiene, hotspot balance, activity cadence and repo hygiene, and flag single-owner knowledge silos.</p>
+            <div class="code-block">
+              <pre><code>git-pulse health
+git-pulse health --stale-days 14 --json</code></pre>
+            </div>
+          </article>
+
+          <article class="doc-command" id="coupling">
+            <h3><code>git-pulse coupling</code> <span class="badge-new">new</span></h3>
+            <p>Detect temporal (change) coupling: pairs of files that repeatedly change together in the same commits, flagging cross-directory coupling and skipping bulk formatting commits.</p>
+            <div class="code-block">
+              <pre><code>git-pulse coupling --top 10
+git-pulse coupling --min-commits 3 --json</code></pre>
+            </div>
+          </article>
+
+          <article class="doc-command" id="branches">
+            <h3><code>git-pulse branches</code> <span class="badge-new">new</span></h3>
+            <p>Inspect local branches with ahead/behind counts, last commit age, merged status and stale branch flags.</p>
+            <div class="code-block">
+              <pre><code>git-pulse branches
+git-pulse branches --base main --stale-days 30 --json</code></pre>
+            </div>
+          </article>
+
+          <article class="doc-command" id="velocity">
+            <h3><code>git-pulse velocity</code> <span class="badge-new">new</span></h3>
+            <p>Track weekly commit cadence, lines added/removed, active contributors and momentum trend (accelerating, steady or cooling).</p>
+            <div class="code-block">
+              <pre><code>git-pulse velocity --weeks 8
+git-pulse velocity --weeks 12 --json</code></pre>
+            </div>
           </article>
 
           <article class="doc-command" id="review">

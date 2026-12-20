@@ -5,13 +5,14 @@ import type { RepoSnapshot } from '../git/types.js';
 import { collectFileChurn } from '../metrics/hotspots.js';
 import { buildReview } from '../metrics/review.js';
 import { renderReviewReport } from '../ui/review.js';
-import { CliError, printJson, repoJson, requireRepo } from './common.js';
+import { CliError, printJson, repoJson, requireRepo, resolveCwd } from './common.js';
 import { commitJson } from './serialize.js';
 
 export interface ReviewOptions {
   base?: string;
   json?: boolean;
   maxCommits?: number;
+  cwd?: string;
 }
 
 const DEFAULT_BASES = ['main', 'master'] as const;
@@ -27,7 +28,7 @@ async function readEmptyRepo(
 
 export async function runReview(options: ReviewOptions = {}): Promise<void> {
   const json = Boolean(options.json);
-  const cwd = process.cwd();
+  const cwd = resolveCwd(options.cwd);
   const maxCommits = options.maxCommits ?? DEFAULT_MAX_COMMITS.dashboard;
   const explicitBase = options.base?.trim();
 

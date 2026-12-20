@@ -135,3 +135,30 @@ export function share(value: number, total: number): number {
   if (total <= 0) return 0;
   return Math.round((value / total) * 100);
 }
+
+export interface CategoryStat {
+  category: string;
+  commits: number;
+  share: number;
+}
+
+/** Count commits by inferred category (feat/fix/docs/etc.), sorted descending. */
+export function commitTypeBreakdown(
+  commits: readonly Commit[],
+  classify: (subject: string) => string,
+): CategoryStat[] {
+  if (commits.length === 0) return [];
+  const counts = new Map<string, number>();
+  for (const commit of commits) {
+    const category = classify(commit.subject);
+    counts.set(category, (counts.get(category) ?? 0) + 1);
+  }
+
+  return [...counts.entries()]
+    .map(([category, count]) => ({
+      category,
+      commits: count,
+      share: share(count, commits.length),
+    }))
+    .sort((a, b) => b.commits - a.commits || a.category.localeCompare(b.category));
+}
