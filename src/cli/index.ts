@@ -98,7 +98,9 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
     program
       .command('health')
       .description('Score repository health (0-100), bus factor and knowledge silos'),
-  ).option('--stale-days <n>', 'days before a branch is considered stale', positiveInt, 30);
+  )
+    .option('--stale-days <n>', 'days before a branch is considered stale', positiveInt, 30)
+    .option('--explain', 'show dimension math, thresholds and limits');
   health.action(async () => {
     const { runHealth } = await import('./health.js');
     await runHealth(health.optsWithGlobals());

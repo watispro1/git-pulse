@@ -10,8 +10,10 @@ export interface HealthDimension {
   label: string;
   score: number;
   weight: number;
+  weightedPoints: number;
   status: 'good' | 'warn' | 'risk';
   detail: string;
+  factors: string[];
 }
 
 export interface KnowledgeSilo {
@@ -139,6 +141,10 @@ export function findKnowledgeSilos(
     .slice(0, limit);
 }
 
+function weighted(score: number, weight: number): number {
+  return Math.round(score * weight) / 100;
+}
+
 /**
  * Compute an explainable 0-100 Repository Health Score across 5 dimensions.
  * Pure, deterministic, offline-only.
@@ -156,40 +162,50 @@ export function buildHealthReport(input: BuildHealthInput): HealthReport {
         label: 'Bus Factor',
         score: 0,
         weight: 25,
+        weightedPoints: weighted(0, 25),
         status: 'warn',
         detail: 'No commits yet',
+        factors: ['No commits scanned yet'],
       },
       {
         key: 'commitHygiene',
         label: 'Commit Hygiene',
         score: 0,
         weight: 20,
+        weightedPoints: weighted(0, 20),
         status: 'warn',
         detail: 'No commits yet',
+        factors: ['No commits scanned yet'],
       },
       {
         key: 'hotspotBalance',
         label: 'Hotspot Balance',
         score: 100,
         weight: 20,
+        weightedPoints: weighted(100, 20),
         status: 'good',
         detail: 'No churn yet',
+        factors: ['No file churn recorded yet'],
       },
       {
         key: 'cadence',
         label: 'Activity Cadence',
         score: 0,
         weight: 20,
+        weightedPoints: weighted(0, 20),
         status: 'warn',
         detail: 'No recent activity',
+        factors: ['No commits recorded yet'],
       },
       {
         key: 'repoHygiene',
         label: 'Repo Hygiene',
         score: 100,
         weight: 15,
+        weightedPoints: weighted(100, 15),
         status: 'good',
         detail: 'Clean starting state',
+        factors: ['Clean starting state'],
       },
     ];
     return {
@@ -207,21 +223,31 @@ export function buildHealthReport(input: BuildHealthInput): HealthReport {
   const busFactor = computeBusFactor(commits);
   const silos = findKnowledgeSilos(commits, input.hotspots, 5);
   let busScore: number;
+  const busFactors: string[] = [];
   if (totals.authors <= 1) {
     // Solo repo: neutral-good baseline so solo developers are not unfairly crushed,
     // while still honestly reporting bus factor = 1.
     busScore = 62;
+    busFactors.push('Solo repository neutral baseline: 62 (bus factor 1)');
   } else if (busFactor >= 4) {
     busScore = 98;
+    busFactors.push(`Base 98 (bus factor ${busFactor} across ${totals.authors} authors)`);
   } else if (busFactor === 3) {
     busScore = 88;
+    busFactors.push(`Base 88 (bus factor 3 across ${totals.authors} authors)`);
   } else if (busFactor === 2) {
     busScore = 76;
+    busFactors.push(`Base 76 (bus factor 2 across ${totals.authors} authors)`);
   } else {
     busScore = 48;
+    busFactors.push(`Base 48 (bus factor 1 across ${totals.authors} authors)`);
   }
   if (totals.authors > 1 && silos.length > 0) {
-    busScore = Math.max(25, busScore - Math.min(20, silos.length * 5));
+    const siloPenalty = Math.min(20, silos.length * 5);
+    busScore = Math.max(25, busScore - siloPenalty);
+    busFactors.push(
+      `-${siloPenalty} pts (${silos.length} knowledge silo${silos.length === 1 ? '' : 's'}, cap -20, floor 25)`,
+    );
   }
   const busDetail =
     totals.authors <= 1
@@ -247,15 +273,29 @@ export function buildHealthReport(input: BuildHealthInput): HealthReport {
     ),
   );
   const hygieneDetail = `${conventionalRatio}% conventional · ${Math.round(descriptiveRatio * 100)}% descriptive${wipCount > 0 ? ` · ${wipCount} WIP/noise` : ''}`;
+  const hygieneFactors = [
+    `Conventional subjects: ${conventionalRatio}% × 0.45`,
+    `Descriptive subjects (>= 12 chars): ${Math.round(descriptiveRatio * 100)}% × 0.45`,
+    `Low WIP/noise (${wipCount}/${hygieneBase.length} commits): ${Math.round((1 - wipRatio) * 100)}% × 0.10`,
+  ];
 
   // 3. Hotspot Balance (20%)
   const highHotspots = input.hotspots.filter((h) => h.level === 'high');
   const maxHotspotScore = input.hotspots[0]?.score ?? 0;
   let hotspotScore = 95;
+  const hotspotFactors: string[] = [];
   if (highHotspots.length > 0) {
-    hotspotScore = Math.max(30, 92 - highHotspots.length * 12 - Math.max(0, maxHotspotScore - 75));
+    const countPenalty = highHotspots.length * 12;
+    const peakPenalty = Math.max(0, maxHotspotScore - 75);
+    hotspotScore = Math.max(30, 92 - countPenalty - peakPenalty);
+    hotspotFactors.push(
+      `Base 92 - ${countPenalty} (${highHotspots.length} high hotspot${highHotspots.length === 1 ? '' : 's'} × 12)${peakPenalty > 0 ? ` - ${peakPenalty} (peak ${maxHotspotScore} above 75)` : ''} (floor 30)`,
+    );
   } else if (maxHotspotScore >= 40) {
     hotspotScore = 82;
+    hotspotFactors.push(`No high hotspots; moderate peak score ${maxHotspotScore} (>= 40) → 82`);
+  } else {
+    hotspotFactors.push(`No high hotspots; low peak score ${maxHotspotScore} (< 40) → 95`);
   }
   const hotspotDetail =
     highHotspots.length === 0
@@ -272,31 +312,46 @@ export function buildHealthReport(input: BuildHealthInput): HealthReport {
   const newestAgeDays = Math.max(0, (now.getTime() - commits[0].date.getTime()) / 86_400_000);
 
   let cadenceScore = 80;
+  let cadenceBand: string;
   if (newestAgeDays <= 3 && recent14 >= 3) {
     cadenceScore = 95;
+    cadenceBand = 'Active (<= 3d since last commit and >= 3 commits in 14d) → 95';
   } else if (newestAgeDays <= 7 && recent14 >= 1) {
     cadenceScore = 84;
+    cadenceBand = 'Steady (<= 7d since last commit and >= 1 commit in 14d) → 84';
   } else if (newestAgeDays <= 30) {
     cadenceScore = 68;
+    cadenceBand = 'Occasional (last commit <= 30d ago) → 68';
   } else if (newestAgeDays <= 90) {
     cadenceScore = 45;
+    cadenceBand = 'Quiet (last commit 31–90d ago) → 45';
   } else {
     cadenceScore = 25;
+    cadenceBand = 'Dormant (last commit > 90d ago) → 25';
   }
   const cadenceDetail =
     recent14 > 0
       ? `${recent14} commit${recent14 === 1 ? '' : 's'} in last 14d (prior 14d: ${prior14})`
       : `Last commit ${Math.round(newestAgeDays)}d ago`;
+  const cadenceFactors = [
+    cadenceBand,
+    `Last commit ${Math.round(newestAgeDays)}d ago · ${recent14} in last 14d (prior 14d: ${prior14})`,
+  ];
 
   // 5. Repo Hygiene (Working Tree + Branches) (15%)
   let repoScore = 100;
   const repoNotes: string[] = [];
+  const repoFactors: string[] = ['Base 100 (floor 20)'];
 
   if (input.workingTree && !input.workingTree.clean) {
     const dirtyCount =
       input.workingTree.staged + input.workingTree.unstaged + input.workingTree.untracked;
-    repoScore -= Math.min(25, Math.ceil(dirtyCount * 2.5));
+    const dirtyPenalty = Math.min(25, Math.ceil(dirtyCount * 2.5));
+    repoScore -= dirtyPenalty;
     repoNotes.push(`${dirtyCount} uncommitted change${dirtyCount === 1 ? '' : 's'}`);
+    repoFactors.push(
+      `-${dirtyPenalty} pts (${dirtyCount} uncommitted change${dirtyCount === 1 ? '' : 's'}, cap -25)`,
+    );
   }
 
   let staleCount = 0;
@@ -309,13 +364,25 @@ export function buildHealthReport(input: BuildHealthInput): HealthReport {
       if (ageDays >= staleDays) staleCount += 1;
     }
     if (staleCount > 0) {
-      repoScore -= Math.min(30, staleCount * 6);
+      const stalePenalty = Math.min(30, staleCount * 6);
+      repoScore -= stalePenalty;
       repoNotes.push(`${staleCount} stale branch${staleCount === 1 ? '' : 'es'}`);
+      repoFactors.push(
+        `-${stalePenalty} pts (${staleCount} stale branch${staleCount === 1 ? '' : 'es'} >= ${staleDays}d, cap -30)`,
+      );
     }
     if (mergedCount > 0) {
-      repoScore -= Math.min(15, mergedCount * 4);
+      const mergedPenalty = Math.min(15, mergedCount * 4);
+      repoScore -= mergedPenalty;
       repoNotes.push(`${mergedCount} merged branch${mergedCount === 1 ? '' : 'es'}`);
+      repoFactors.push(
+        `-${mergedPenalty} pts (${mergedCount} merged branch${mergedCount === 1 ? '' : 'es'}, cap -15)`,
+      );
     }
+  }
+
+  if (repoFactors.length === 1) {
+    repoFactors.push('Clean working tree and no stale or merged branches');
   }
 
   repoScore = Math.max(20, repoScore);
@@ -327,40 +394,50 @@ export function buildHealthReport(input: BuildHealthInput): HealthReport {
       label: 'Bus Factor',
       score: busScore,
       weight: 25,
+      weightedPoints: weighted(busScore, 25),
       status: dimensionStatus(busScore),
       detail: busDetail,
+      factors: busFactors,
     },
     {
       key: 'commitHygiene',
       label: 'Commit Hygiene',
       score: hygieneScore,
       weight: 20,
+      weightedPoints: weighted(hygieneScore, 20),
       status: dimensionStatus(hygieneScore),
       detail: hygieneDetail,
+      factors: hygieneFactors,
     },
     {
       key: 'hotspotBalance',
       label: 'Hotspot Balance',
       score: hotspotScore,
       weight: 20,
+      weightedPoints: weighted(hotspotScore, 20),
       status: dimensionStatus(hotspotScore),
       detail: hotspotDetail,
+      factors: hotspotFactors,
     },
     {
       key: 'cadence',
       label: 'Activity Cadence',
       score: cadenceScore,
       weight: 20,
+      weightedPoints: weighted(cadenceScore, 20),
       status: dimensionStatus(cadenceScore),
       detail: cadenceDetail,
+      factors: cadenceFactors,
     },
     {
       key: 'repoHygiene',
       label: 'Repo Hygiene',
       score: repoScore,
       weight: 15,
+      weightedPoints: weighted(repoScore, 15),
       status: dimensionStatus(repoScore),
       detail: repoDetail,
+      factors: repoFactors,
     },
   ];
 
