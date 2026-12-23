@@ -30,6 +30,7 @@ describe('shell completions', () => {
         expect(script).toContain(command);
       }
       expect(script).toContain(shell === 'fish' ? '-l json' : '--json');
+      expect(script).toContain(shell === 'fish' ? '-l explain' : '--explain');
     }
 
     expect(buildCompletionScript('bash')).toContain('complete -F _git_pulse_completions git-pulse');
