@@ -3,8 +3,11 @@ import type { Commit } from '../src/git/types.js';
 import {
   codeWeight,
   collectFileChurn,
+  fileTypeLabel,
   rankHotspots,
 } from '../src/metrics/hotspots.js';
+import { hotspotJson } from '../src/cli/serialize.js';
+import { renderHotspotsReport } from '../src/ui/reports.js';
 
 const now = new Date('2026-06-15T12:00:00Z');
 
@@ -139,5 +142,92 @@ describe('rankHotspots', () => {
     const [file] = rankHotspots(files, { now, top: 1 });
     expect(file.score).toBe(0);
     expect(file.level).toBe('low');
+  });
+});
+
+describe('fileTypeLabel and breakdown metadata', () => {
+  it('classifies file paths into hotspot file types matching codeWeight', () => {
+    expect(fileTypeLabel('src/index.ts')).toBe('source');
+    expect(fileTypeLabel('tests/parse.test.ts')).toBe('test');
+    expect(fileTypeLabel('README.md')).toBe('docs');
+    expect(fileTypeLabel('package-lock.json')).toBe('generated');
+    expect(fileTypeLabel('dist/bundle.min.js')).toBe('generated');
+    expect(fileTypeLabel('assets/logo.png')).toBe('other');
+  });
+
+  it('includes codeWeight and fileType in rankHotspots breakdown and hotspotJson', () => {
+    const files = collectFileChurn([
+      makeCommit([{ path: 'src/core.ts', insertions: 50, deletions: 10 }]),
+      makeCommit([{ path: 'package-lock.json', insertions: 500, deletions: 100 }]),
+    ]);
+    const ranked = rankHotspots(files, { now, top: 2 });
+    const core = ranked.find((f) => f.path === 'src/core.ts')!;
+    const lock = ranked.find((f) => f.path === 'package-lock.json')!;
+
+    expect(core.breakdown.codeWeight).toBe(1);
+    expect(core.breakdown.fileType).toBe('source');
+    expect(lock.breakdown.codeWeight).toBe(0.15);
+    expect(lock.breakdown.fileType).toBe('generated');
+
+    const json = hotspotJson(core);
+    expect(json.breakdown.codeWeight).toBe(1);
+    expect(json.breakdown.fileType).toBe('source');
+  });
+});
+
+describe('renderHotspotsReport --explain', () => {
+  const repo = {
+    root: '/tmp/demo',
+    branch: 'main',
+    head: 'abc1234',
+    detached: false,
+    commits: [],
+    scannedCommits: 2,
+    maxCommits: 200,
+    truncated: false,
+  };
+  const totals = {
+    commits: 2,
+    insertions: 60,
+    deletions: 10,
+    filesChanged: 2,
+    authors: 1,
+    activeDays: 1,
+  };
+
+  it('hints at --explain in default footer without printing breakdown section', () => {
+    const files = collectFileChurn([makeCommit([{ path: 'src/core.ts', insertions: 50, deletions: 10 }])]);
+    const ranked = rankHotspots(files.map((f) => ({ ...f, lines: 120 })), { now, top: 5 });
+    const out = renderHotspotsReport({ repo, hotspots: ranked, totals, fileCount: 1 });
+    expect(out).toContain('--explain');
+    expect(out).not.toContain('SCORE BREAKDOWN');
+  });
+
+  it('renders per-file factor breakdown and limits when explain is true (with and without sizes)', () => {
+    const files = collectFileChurn([makeCommit([{ path: 'src/core.ts', insertions: 50, deletions: 10 }])]);
+    const withSize = rankHotspots(files.map((f) => ({ ...f, lines: 120 })), { now, top: 5 });
+    const outWithSize = renderHotspotsReport({
+      repo,
+      hotspots: withSize,
+      totals,
+      fileCount: 1,
+      explain: true,
+    });
+    expect(outWithSize).toContain('SCORE BREAKDOWN');
+    expect(outWithSize).toContain('HOW IT WORKS & LIMITS');
+    expect(outWithSize).toContain('source ×1.00');
+    expect(outWithSize).toContain('40% churn');
+
+    const noSize = rankHotspots(files, { now, top: 5 });
+    const outNoSize = renderHotspotsReport({
+      repo,
+      hotspots: noSize,
+      totals,
+      fileCount: 1,
+      explain: true,
+    });
+    expect(outNoSize).toContain('size n/a');
+    expect(outNoSize).toContain('45% churn');
+    expect(outNoSize).not.toContain('NaN');
   });
 });

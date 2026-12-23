@@ -83,6 +83,7 @@ export interface HotspotsReport {
   totals: Totals;
   fileCount: number;
   width?: number;
+  explain?: boolean;
 }
 
 export function renderHotspotsReport(report: HotspotsReport): string {
@@ -100,8 +101,54 @@ export function renderHotspotsReport(report: HotspotsReport): string {
     ),
   );
   lines.push(...renderHotspotsTable(report.hotspots, { width }), '');
+
+  if (report.explain) {
+    const hasSizes = report.hotspots.some((file) => typeof file.lines === 'number' && file.lines > 0);
+    if (report.hotspots.length > 0) {
+      lines.push(sectionHeader('SCORE BREAKDOWN', width, 'normalized 0–100 signals'));
+      for (const file of report.hotspots) {
+        const sizeLabel =
+          typeof file.lines === 'number' && file.lines > 0
+            ? `size ${file.breakdown.size}%`
+            : 'size n/a';
+        const factorLine = [
+          `churn ${file.breakdown.churn}%`,
+          `commits ${file.breakdown.commits}%`,
+          `recency ${file.breakdown.recency}%`,
+          sizeLabel,
+          `${file.breakdown.fileType} ×${file.breakdown.codeWeight.toFixed(2)}`,
+        ].join(' · ');
+        lines.push(`  ${pc.bold(file.path)} ${pc.dim('→')} ${pc.bold(String(file.score))}`);
+        lines.push(`    ${pc.dim(factorLine)}`);
+      }
+      lines.push('');
+    }
+
+    lines.push(sectionHeader('HOW IT WORKS & LIMITS', width));
+    if (hasSizes) {
+      lines.push(
+        `  ${theme.bullet('•')} Formula: 40% churn + 25% commits + 20% recency + 15% size (log-scaled), multiplied by file-type weight.`,
+      );
+    } else {
+      lines.push(
+        `  ${theme.bullet('•')} Formula (no size data): rescaled to 45% churn + 30% commits + 25% recency, multiplied by file-type weight.`,
+      );
+    }
+    lines.push(
+      `  ${theme.bullet('•')} File-type weights: source ×1.00, test ×0.75, other ×0.60, docs ×0.50, generated/lock ×0.15.`,
+    );
+    lines.push(
+      `  ${theme.bullet('•')} Limits: scans up to ${formatNumber(report.repo.maxCommits)} commits (--max-commits) and reads sizes for top 100 churn files.`,
+    );
+    lines.push(
+      `  ${theme.bullet('•')} Merge commits are excluded, renames do not carry older path history, and scores are a heuristic—not a code-quality verdict.`,
+    );
+    lines.push(`  ${pc.dim('Full formula and worked examples: docs/hotspot-score.md.')}`, '');
+    return lines.join('\n');
+  }
+
   lines.push(
-    `  ${pc.dim('Score: 40% churn, 25% commits, 20% recency, 15% size, weighted by file type. See docs/hotspot-score.md.')}`,
+    `  ${pc.dim('Score: 40% churn, 25% commits, 20% recency, 15% size, weighted by file type. Run with --explain or see docs/hotspot-score.md.')}`,
     '',
   );
   return lines.join('\n');

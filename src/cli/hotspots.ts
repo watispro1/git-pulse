@@ -11,6 +11,7 @@ export interface HotspotsOptions {
   top?: number;
   since?: string;
   path?: string;
+  explain?: boolean;
   json?: boolean;
   maxCommits?: number;
   cwd?: string;
@@ -76,6 +77,7 @@ export async function runHotspots(options: HotspotsOptions): Promise<void> {
       totals: summarize(snapshot.commits),
       fileCount: churn.length,
       width: process.stdout.columns ?? 120,
+      explain: Boolean(options.explain),
     }),
   );
 }

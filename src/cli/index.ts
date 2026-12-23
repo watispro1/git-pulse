@@ -87,7 +87,8 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
   )
     .option('--top <n>', 'number of files to show', parseTop, 10)
     .option('--since <when>', 'window: 24h, 7d, 30d, or a date')
-    .option('--path <prefix>', 'filter files by path prefix (for example src/)');
+    .option('--path <prefix>', 'filter files by path prefix (for example src/)')
+    .option('--explain', 'show score breakdown, formula and limits');
   hotspots.action(async () => {
     const { runHotspots } = await import('./hotspots.js');
     await runHotspots(hotspots.optsWithGlobals());
