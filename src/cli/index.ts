@@ -112,7 +112,8 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
       .description('Find files that repeatedly change together in commits'),
   )
     .option('--top <n>', 'number of file pairs to show', parseTop, 10)
-    .option('--min-commits <n>', 'minimum shared commits per pair', positiveInt, 2);
+    .option('--min-commits <n>', 'minimum shared commits per pair', positiveInt, 2)
+    .option('--explain', 'show pair commit counts, Jaccard overlap and limits');
   coupling.action(async () => {
     const { runCoupling } = await import('./coupling.js');
     await runCoupling(coupling.optsWithGlobals());

@@ -6,6 +6,7 @@ import { printJson, repoJson, requireRepo, resolveCwd } from './common.js';
 export interface CouplingOptions {
   top?: number;
   minCommits?: number;
+  explain?: boolean;
   json?: boolean;
   maxCommits?: number;
   cwd?: string;
@@ -47,6 +48,7 @@ export async function runCoupling(options: CouplingOptions = {}): Promise<void> 
       summary,
       minCommits,
       width: process.stdout.columns ?? 120,
+      explain: Boolean(options.explain),
     }),
   );
 }

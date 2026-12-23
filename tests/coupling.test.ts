@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Commit } from '../src/git/types.js';
 import { computeTemporalCoupling } from '../src/metrics/coupling.js';
+import { renderCouplingReport } from '../src/ui/coupling.js';
 
 function makeCommit(hash: string, paths: string[]): Commit {
   return {
@@ -64,5 +65,59 @@ describe('temporal coupling', () => {
     ];
     const summary = computeTemporalCoupling(commits, { minCommits: 2 });
     expect(summary.pairs).toHaveLength(0);
+  });
+});
+
+describe('renderCouplingReport --explain', () => {
+  const repo = {
+    root: '/tmp/demo',
+    branch: 'main',
+    head: 'abc1234',
+    detached: false,
+    commits: [],
+    scannedCommits: 4,
+    maxCommits: 200,
+    truncated: false,
+  };
+
+  it('hints at --explain in default footer without breakdown section', () => {
+    const summary = computeTemporalCoupling(
+      [
+        makeCommit('1111111', ['src/a.ts', 'src/b.ts']),
+        makeCommit('2222222', ['src/a.ts', 'src/b.ts']),
+      ],
+      { minCommits: 2, top: 5 },
+    );
+    const out = renderCouplingReport({ repo, summary, minCommits: 2 });
+    expect(out).toContain('--explain');
+    expect(out).not.toContain('PAIR BREAKDOWN');
+  });
+
+  it('renders pair breakdown with commit counts, Jaccard, and limits when explain is true', () => {
+    const summary = computeTemporalCoupling(
+      [
+        makeCommit('1111111', ['src/auth/login.ts', 'tests/auth.test.ts']),
+        makeCommit('2222222', ['src/auth/login.ts', 'tests/auth.test.ts']),
+        makeCommit('3333333', ['src/auth/login.ts', 'src/other.ts']),
+      ],
+      { minCommits: 2, top: 5 },
+    );
+    const out = renderCouplingReport({ repo, summary, minCommits: 2, explain: true });
+    expect(out).toContain('PAIR BREAKDOWN');
+    expect(out).toContain('HOW IT WORKS & LIMITS');
+    expect(out).toContain('Jaccard 67%');
+    expect(out).toContain('3 commits');
+    expect(out).toContain('2 commits');
+    expect(out).toContain('40 files');
+  });
+
+  it('still renders HOW IT WORKS & LIMITS when explain is true and no pairs match', () => {
+    const summary = computeTemporalCoupling([makeCommit('1111111', ['a.ts', 'b.ts'])], {
+      minCommits: 2,
+    });
+    const out = renderCouplingReport({ repo, summary, minCommits: 2, explain: true });
+    expect(out).toContain('No file pairs changed together');
+    expect(out).toContain('HOW IT WORKS & LIMITS');
+    expect(out).not.toContain('PAIR BREAKDOWN');
   });
 });

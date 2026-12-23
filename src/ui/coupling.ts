@@ -28,6 +28,31 @@ export interface RenderCouplingInput {
   summary: CouplingSummary;
   minCommits: number;
   width?: number;
+  explain?: boolean;
+}
+
+function renderCouplingLimits(
+  minCommits: number,
+  skippedBulkCommits: number,
+  maxCommits: number,
+  width: number,
+): string[] {
+  const lines: string[] = [];
+  lines.push(sectionHeader('HOW IT WORKS & LIMITS', width));
+  lines.push(
+    `  ${theme.bullet('•')} Coupling % = co-changes / min(commits A, commits B) — how often the rarer file changes with the other.`,
+  );
+  lines.push(
+    `  ${theme.bullet('•')} Jaccard % = co-changes / (commits A + commits B - co-changes) — symmetric overlap across both files.`,
+  );
+  lines.push(
+    `  ${theme.bullet('•')} Filters: requires >= ${minCommits} shared commits (--min-commits); skips bulk commits touching > 40 files${skippedBulkCommits > 0 ? ` (${skippedBulkCommits} skipped)` : ''}.`,
+  );
+  lines.push(
+    `  ${theme.bullet('•')} Limits: scans up to ${formatNumber(maxCommits)} commits (--max-commits); renames split history across paths, squash merges can bundle unrelated files, and small formatting commits (<= 40 files) still count.`,
+  );
+  lines.push(`  ${pc.dim('Full formula and worked examples: docs/coupling.md.')}`, '');
+  return lines;
 }
 
 export function renderCouplingReport(input: RenderCouplingInput): string {
@@ -56,6 +81,11 @@ export function renderCouplingReport(input: RenderCouplingInput): string {
       `  ${pc.dim(`No file pairs changed together at least ${minCommits} times in the scanned history.`)}`,
       '',
     );
+    if (input.explain) {
+      lines.push(
+        ...renderCouplingLimits(minCommits, summary.skippedBulkCommits, repo.maxCommits, width),
+      );
+    }
     return lines.join('\n');
   }
 
@@ -89,6 +119,21 @@ export function renderCouplingReport(input: RenderCouplingInput): string {
 
   lines.push(...table.toString().split('\n').map((line) => `  ${line.trimEnd()}`), '');
 
+  if (input.explain) {
+    lines.push(sectionHeader('PAIR BREAKDOWN', width, 'commits & Jaccard overlap'));
+    for (const pair of summary.pairs) {
+      lines.push(`  ${pc.bold(pair.fileA)} ${pc.dim('↔')} ${pc.bold(pair.fileB)}`);
+      lines.push(
+        `    ${pc.dim(`${pair.coChanges} co-changes · ${pair.commitsA} commits / ${pair.commitsB} commits · Coupling ${pair.couplingPercent}% · Jaccard ${pair.jaccardPercent}%`)}`,
+      );
+    }
+    lines.push('');
+    lines.push(
+      ...renderCouplingLimits(minCommits, summary.skippedBulkCommits, repo.maxCommits, width),
+    );
+    return lines.join('\n');
+  }
+
   const crossCount = summary.pairs.filter((p) => p.crossDirectory).length;
   const noteParts = [
     `Coupling = co-changes / min(commits A, commits B).`,
@@ -96,6 +141,7 @@ export function renderCouplingReport(input: RenderCouplingInput): string {
     summary.skippedBulkCommits > 0
       ? `Skipped ${summary.skippedBulkCommits} bulk commit${summary.skippedBulkCommits === 1 ? '' : 's'}.`
       : '',
+    `Run with --explain or see docs/coupling.md.`,
   ].filter(Boolean);
 
   lines.push(`  ${pc.dim(noteParts.join(' '))}`, '');
