@@ -1,3 +1,4 @@
+import { loadEffectiveConfig } from '../config/config.js';
 import { readLocalBranches } from '../git/repository.js';
 import { analyzeBranches } from '../metrics/branches.js';
 import { renderBranchesReport } from '../ui/branches.js';
@@ -17,7 +18,10 @@ export async function runBranches(options: BranchesOptions = {}): Promise<void> 
   const now = new Date();
 
   const snapshot = await requireRepo({ cwd, maxCommits: 1 }, { json });
-  const { base, branches } = await readLocalBranches(snapshot.root, { base: options.base });
+  const { config } = loadEffectiveConfig(snapshot.root);
+  const { base, branches } = await readLocalBranches(snapshot.root, {
+    base: options.base ?? config.defaultBranch,
+  });
   const report = analyzeBranches(branches, { base, staleDays, now });
 
   if (json) {

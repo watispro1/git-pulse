@@ -1,3 +1,4 @@
+import { loadEffectiveConfig } from '../config/config.js';
 import { readFileSizes } from '../git/file-signals.js';
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
 import { resolveShortHash } from '../git/repository.js';
@@ -52,7 +53,12 @@ export async function runReview(options: ReviewOptions = {}): Promise<void> {
       }
     }
   } else {
-    for (const candidate of DEFAULT_BASES) {
+    const { config } = loadEffectiveConfig(cwd);
+    const candidates = config.defaultBranch
+      ? [config.defaultBranch, ...DEFAULT_BASES.filter((b) => b !== config.defaultBranch)]
+      : [...DEFAULT_BASES];
+
+    for (const candidate of candidates) {
       if (await resolveShortHash(candidate, cwd)) {
         base = candidate;
         baseLabel = candidate;
