@@ -1,6 +1,7 @@
 import { loadEffectiveConfig } from '../config/config.js';
 import { readFileSizes } from '../git/file-signals.js';
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
+import { canonicalizeCommits } from '../metrics/author-identity.js';
 import { collectFileChurn, rankHotspots } from '../metrics/hotspots.js';
 import { shouldIgnorePath } from '../metrics/ignore.js';
 import { parseSince } from '../metrics/ranges.js';
@@ -37,7 +38,8 @@ export async function runHotspots(options: HotspotsOptions): Promise<void> {
   );
 
   const { config } = loadEffectiveConfig(snapshot.root);
-  const allChurn = collectFileChurn(snapshot.commits).filter(
+  const commits = canonicalizeCommits(snapshot.commits, config.authorAliases);
+  const allChurn = collectFileChurn(commits).filter(
     (file) => !shouldIgnorePath(file.path, config.ignorePaths),
   );
   const churn = pathPrefix
