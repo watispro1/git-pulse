@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import type { LocalBranch } from '../src/git/types.js';
 import { readLocalBranches } from '../src/git/repository.js';
 import { analyzeBranches } from '../src/metrics/branches.js';
+import { runBranches } from '../src/cli/branches.js';
+import { runReview } from '../src/cli/review.js';
 
 function makeBranch(overrides: Partial<LocalBranch>): LocalBranch {
   return {
@@ -77,6 +79,53 @@ describe('branch analysis', () => {
       expect(feature?.ahead).toBe(2);
       expect(feature?.behind).toBe(0);
       expect(merged?.mergedIntoBase).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('uses defaultBranch from .git-pulse.json in runBranches and runReview when --base is omitted', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'git-pulse-default-branch-'));
+    try {
+      execFileSync('git', ['init', '-b', 'develop'], { cwd: dir });
+      execFileSync('git', ['config', 'user.name', 'Ada'], { cwd: dir });
+      execFileSync('git', ['config', 'user.email', 'ada@example.com'], { cwd: dir });
+      writeFileSync(join(dir, '.git-pulse.json'), JSON.stringify({ defaultBranch: 'develop' }), 'utf8');
+      writeFileSync(join(dir, 'a.txt'), 'one\n', 'utf8');
+      execFileSync('git', ['add', '.'], { cwd: dir });
+      execFileSync('git', ['commit', '-m', 'feat: base on develop'], { cwd: dir });
+
+      execFileSync('git', ['checkout', '-b', 'feature/work'], { cwd: dir });
+      writeFileSync(join(dir, 'b.txt'), 'two\n', 'utf8');
+      execFileSync('git', ['add', '.'], { cwd: dir });
+      execFileSync('git', ['commit', '-m', 'feat: work'], { cwd: dir });
+
+      const capture = async (fn: () => Promise<void>): Promise<string> => {
+        let out = '';
+        const orig = process.stdout.write;
+        process.stdout.write = ((chunk: string | Uint8Array) => {
+          out += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString();
+          return true;
+        }) as typeof process.stdout.write;
+        try {
+          await fn();
+        } finally {
+          process.stdout.write = orig;
+        }
+        return out;
+      };
+
+      const branchesJson = JSON.parse(await capture(() => runBranches({ cwd: dir, json: true }))) as {
+        base: string;
+      };
+      expect(branchesJson.base).toBe('develop');
+
+      const reviewJson = JSON.parse(await capture(() => runReview({ cwd: dir, json: true }))) as {
+        base: string;
+        totals: { commits: number };
+      };
+      expect(reviewJson.base).toBe('develop');
+      expect(reviewJson.totals.commits).toBe(1);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

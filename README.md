@@ -468,13 +468,18 @@ Config path:
 - Windows: `%APPDATA%\git-pulse\config.json`
 - Override for scripts: `GIT_PULSE_CONFIG=/path/to/config.json`
 
-Format:
+Format (all fields are optional — zero-config works out of the box):
 
 ```json
 {
   "provider": "ollama",
   "model": "llama3.2",
   "ollamaBaseUrl": "http://localhost:11434",
+  "defaultBranch": "develop",
+  "ignorePaths": ["generated/", "*.snap", "package-lock.json"],
+  "authorAliases": {
+    "ada@work.com": ["ada@personal.com", "123+ada@users.noreply.github.com"]
+  },
   "apiKeys": {
     "openai": "sk-...",
     "anthropic": "sk-ant-...",
@@ -483,7 +488,15 @@ Format:
 }
 ```
 
-Use environment variables and the hidden prompt instead of committing or pasting keys. The file lives outside your repository and is created with mode `600`.
+Optional per-repo `.git-pulse.json` at the repository root can override `defaultBranch`, `ignorePaths` (merged with global), and `authorAliases` (merged with global). API keys and AI provider settings are strictly global-only and ignored if placed in `.git-pulse.json`.
+
+```bash
+git-pulse config set default-branch develop
+git-pulse config set ignore-paths "generated/,*.snap"
+git-pulse config set author-alias "ada@work.com=ada@personal.com"
+```
+
+Use environment variables and the hidden prompt instead of committing or pasting keys. The global file lives outside your repository and is created with mode `600`.
 
 ## Privacy
 

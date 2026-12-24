@@ -1,5 +1,7 @@
+import { loadEffectiveConfig } from '../config/config.js';
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
 import { readGitUserIdentity } from '../git/repository.js';
+import { canonicalizeCommits, expandAuthorQueries } from '../metrics/author-identity.js';
 import { buildAuthorStats } from '../metrics/author-stats.js';
 import { parseSince, type ParsedSince } from '../metrics/ranges.js';
 import { renderStatsReport } from '../ui/stats.js';
@@ -32,20 +34,30 @@ export async function runStats(options: StatsOptions = {}): Promise<void> {
     },
     { json },
   );
+  const { config } = loadEffectiveConfig(snapshot.root);
+  const canonicalCommits = canonicalizeCommits(snapshot.commits, config.authorAliases);
 
-  let authorQuery = options.author?.trim();
-  if (authorQuery?.toLowerCase() === 'me') {
-    const identity = await readGitUserIdentity(snapshot.root);
-    authorQuery = identity.email ?? identity.name ?? undefined;
-    if (!authorQuery) {
-      throw new CliError(
-        'Could not resolve `--author me` because git user.name and user.email are not set.',
-        'Set them with `git config user.name` / `git config user.email`, or pass an explicit name/email.',
-      );
+  const rawAuthorQuery = options.author?.trim();
+  let authorQuery = rawAuthorQuery;
+  let authorQueries: string[] = [];
+  if (rawAuthorQuery) {
+    const identity =
+      rawAuthorQuery.toLowerCase() === 'me'
+        ? await readGitUserIdentity(snapshot.root)
+        : null;
+    authorQueries = expandAuthorQueries(rawAuthorQuery, identity, config.authorAliases);
+    if (rawAuthorQuery.toLowerCase() === 'me') {
+      authorQuery = identity?.email ?? identity?.name ?? undefined;
+      if (!authorQuery) {
+        throw new CliError(
+          'Could not resolve `--author me` because git user.name and user.email are not set.',
+          'Set them with `git config user.name` / `git config user.email`, or pass an explicit name/email.',
+        );
+      }
     }
   }
 
-  const stats = buildAuthorStats(snapshot.commits, authorQuery);
+  const stats = buildAuthorStats(canonicalCommits, authorQuery, { queries: authorQueries });
   const rangeLabel =
     window?.label ??
     (snapshot.truncated

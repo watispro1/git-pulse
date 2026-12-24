@@ -13,6 +13,7 @@ import {
   DEFAULT_MODELS,
   KEY_ENV_VARS,
   loadConfig,
+  loadEffectiveConfig,
   PROVIDERS,
   safeConfigView,
   saveConfig,
@@ -22,20 +23,36 @@ import { padVisible } from '../ui/format.js';
 import { pc, theme } from '../ui/theme.js';
 import { CliError, printJson } from './common.js';
 
-function showConfig(): void {
-  const loaded = loadConfig();
+function showConfig(cwd?: string): void {
+  const loaded = loadEffectiveConfig(cwd);
   const view = safeConfigView(loaded);
 
   if (loaded.error) {
     console.error(`${theme.warn('!')} ${loaded.error} Using defaults.`);
   }
+  if (loaded.repoError) {
+    console.error(`${theme.warn('!')} ${loaded.repoError} Ignoring repo overrides.`);
+  }
 
   const lines: string[] = [''];
   lines.push(`  ${theme.title('CONFIGURATION')}`, '');
-  lines.push(`  ${pc.dim(padVisible('path', 10))}${view.path}`);
-  lines.push(`  ${pc.dim(padVisible('provider', 10))}${pc.bold(view.provider)}`);
-  lines.push(`  ${pc.dim(padVisible('model', 10))}${view.model}`);
-  lines.push(`  ${pc.dim(padVisible('base url', 10))}${view.ollamaBaseUrl}`);
+  lines.push(`  ${pc.dim(padVisible('path', 15))}${view.path}`);
+  if (view.repoPath) {
+    lines.push(`  ${pc.dim(padVisible('repo config', 15))}${view.repoPath}`);
+  }
+  lines.push(`  ${pc.dim(padVisible('provider', 15))}${pc.bold(view.provider)}`);
+  lines.push(`  ${pc.dim(padVisible('model', 15))}${view.model}`);
+  lines.push(`  ${pc.dim(padVisible('base url', 15))}${view.ollamaBaseUrl}`);
+  lines.push(
+    `  ${pc.dim(padVisible('default branch', 15))}${view.defaultBranch ?? pc.dim('auto (main / master)')}`,
+  );
+  lines.push(
+    `  ${pc.dim(padVisible('ignore paths', 15))}${view.ignorePaths.length > 0 ? view.ignorePaths.join(', ') : pc.dim('none')}`,
+  );
+  const aliasEntries = Object.entries(view.authorAliases);
+  lines.push(
+    `  ${pc.dim(padVisible('author aliases', 15))}${aliasEntries.length > 0 ? aliasEntries.map(([k, v]) => `${k} ← ${v.join(', ')}`).join(' · ') : pc.dim('none')}`,
+  );
   lines.push('');
   lines.push(`  ${pc.bold('API KEYS')}`);
   for (const provider of PROVIDERS) {
@@ -55,30 +72,36 @@ function showConfig(): void {
   lines.push(
     `  ${pc.dim('Keys are never printed. Environment variables win over the config file.')}`,
   );
+  lines.push(
+    `  ${pc.dim('Optional per-repo .git-pulse.json overrides defaultBranch, ignorePaths and authorAliases.')}`,
+  );
   lines.push('');
+  lines.push(`  ${theme.accent('git-pulse config set default-branch develop')}`);
+  lines.push(`  ${theme.accent('git-pulse config set ignore-paths "generated/,*.snap"')}`);
+  lines.push(`  ${theme.accent('git-pulse config set author-alias "ada@work.com=ada@home.com"')}`);
   lines.push(`  ${theme.accent('git-pulse config set provider openai')}`);
-  lines.push(`  ${theme.accent('git-pulse config set model gpt-4o-mini')}`);
-  lines.push(`  ${theme.accent('git-pulse config set api-key')} ${pc.dim('(hidden prompt)')}`);
-  lines.push(`  ${theme.accent('git-pulse config setup')} ${pc.dim('(interactive)')}`);
+  lines.push(`  ${theme.accent('git-pulse config setup')} ${pc.dim('(interactive AI setup)')}`);
   lines.push('');
 
   process.stdout.write(`${lines.join('\n')}\n`);
 }
 
-export function runConfigShow(options: { json?: boolean } = {}): void {
-  const loaded = loadConfig();
+export function runConfigShow(options: { json?: boolean; cwd?: string } = {}): void {
+  const loaded = loadEffectiveConfig(options.cwd);
   if (options.json) {
     printJson({
       command: 'config',
       action: 'show',
       exists: loaded.exists,
+      repoExists: loaded.repoExists,
       error: loaded.error ?? null,
+      repoError: loaded.repoError ?? null,
       ...safeConfigView(loaded),
       defaultModels: DEFAULT_MODELS,
     });
     return;
   }
-  showConfig();
+  showConfig(options.cwd);
 }
 
 export function runConfigPath(options: { json?: boolean } = {}): void {

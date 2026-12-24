@@ -1,9 +1,12 @@
+import { loadEffectiveConfig } from '../config/config.js';
 import { DEFAULT_MAX_COMMITS, HEATMAP_MAX_COMMITS } from '../git/limits.js';
 import { readCommitDates, readWorkingTreeStatus } from '../git/repository.js';
+import { canonicalizeCommits } from '../metrics/author-identity.js';
 import { classifySubject } from '../metrics/changelog.js';
 import { buildHealthReport } from '../metrics/health.js';
 import { buildHeatmap, type HeatmapDay } from '../metrics/heatmap.js';
 import { collectFileChurn, rankHotspots } from '../metrics/hotspots.js';
+import { shouldIgnorePath } from '../metrics/ignore.js';
 import { computeStreak, dayKey, startOfDay } from '../metrics/streaks.js';
 import {
   busiestHours,
@@ -30,6 +33,8 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
     { cwd, maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.dashboard },
     { json },
   );
+  const { config } = loadEffectiveConfig(snapshot.root);
+  const commits = canonicalizeCommits(snapshot.commits, config.authorAliases);
 
   const now = new Date();
   const todayStart = startOfDay(now);
@@ -38,7 +43,9 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
   // The dashboard body uses a small commit slice. Run the date-only heatmap
   // query, working-tree status, and file sizes concurrently for low latency.
   const heatmapStart = new Date(now.getFullYear(), now.getMonth() - 11, 1);
-  const churnCandidates = collectFileChurn(snapshot.commits).slice(0, 60);
+  const churnCandidates = collectFileChurn(commits)
+    .filter((file) => !shouldIgnorePath(file.path, config.ignorePaths))
+    .slice(0, 60);
   const [heatmapDates, workingTree, sizes] = await Promise.all([
     readCommitDates({
       cwd: snapshot.root,
@@ -53,18 +60,18 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
   ]);
   const datedCommits = heatmapDates.map((date) => ({ date }));
 
-  const todayCommits = commitsBetween(snapshot.commits, todayStart, now);
-  const weekCommits = commitsBetween(snapshot.commits, weekStart, now);
+  const todayCommits = commitsBetween(commits, todayStart, now);
+  const weekCommits = commitsBetween(commits, weekStart, now);
 
   const streak = computeStreak(heatmapDates.map(dayKey), now);
-  const totals = { ...summarize(snapshot.commits), activeDays: streak.activeDays };
+  const totals = { ...summarize(commits), activeDays: streak.activeDays };
   const today = summarize(todayCommits);
   const week = summarize(weekCommits);
   const daily = dailyCounts(datedCommits, 30, now);
   const heatmap = buildHeatmap(datedCommits, { now, months: 12 });
-  const authors = topAuthors(snapshot.commits, 5);
-  const hours = busiestHours(snapshot.commits);
-  const commitTypes = commitTypeBreakdown(snapshot.commits, classifySubject);
+  const authors = topAuthors(commits, 5);
+  const hours = busiestHours(commits);
+  const commitTypes = commitTypeBreakdown(commits, classifySubject);
 
   const hotspots = rankHotspots(
     churnCandidates.map((file) => ({ ...file, lines: sizes.get(file.path) })),
@@ -72,7 +79,7 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
   );
 
   const health = buildHealthReport({
-    commits: snapshot.commits,
+    commits,
     hotspots,
     workingTree,
     now,

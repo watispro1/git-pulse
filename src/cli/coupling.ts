@@ -1,5 +1,7 @@
+import { loadEffectiveConfig } from '../config/config.js';
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
 import { computeTemporalCoupling } from '../metrics/coupling.js';
+import { filterIgnoredFiles } from '../metrics/ignore.js';
 import { renderCouplingReport } from '../ui/coupling.js';
 import { printJson, repoJson, requireRepo, resolveCwd } from './common.js';
 
@@ -24,7 +26,9 @@ export async function runCoupling(options: CouplingOptions = {}): Promise<void> 
     { json },
   );
 
-  const summary = computeTemporalCoupling(snapshot.commits, {
+  const { config } = loadEffectiveConfig(snapshot.root);
+  const filteredCommits = filterIgnoredFiles(snapshot.commits, config.ignorePaths);
+  const summary = computeTemporalCoupling(filteredCommits, {
     top,
     minCommits,
   });

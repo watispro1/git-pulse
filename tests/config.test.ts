@@ -11,6 +11,8 @@ import {
   DEFAULT_MODELS,
   defaultConfig,
   loadConfig,
+  loadEffectiveConfig,
+  loadRepoConfig,
   normalizeConfig,
   ollamaBaseUrl,
   safeConfigView,
@@ -196,5 +198,112 @@ describe('Zod config validation', () => {
     expect(configFileSchema.safeParse(null).success).toBe(false);
     expect(configFileSchema.safeParse([]).success).toBe(false);
     expect(normalizeConfig([1, 2, 3])).toEqual(defaultConfig());
+  });
+});
+
+describe('optional config surface & per-repo .git-pulse.json', () => {
+  it('supports setting and unsetting default-branch, ignore-paths, and author-alias', () => {
+    let config = defaultConfig();
+    expect(config.defaultBranch).toBeUndefined();
+    expect(config.ignorePaths).toEqual([]);
+    expect(config.authorAliases).toEqual({});
+
+    config = applyConfigValue(config, 'default-branch', '  develop  ');
+    expect(config.defaultBranch).toBe('develop');
+
+    config = applyConfigValue(config, 'ignore-paths', 'dist/, *.lock, dist/');
+    expect(config.ignorePaths).toEqual(['dist/', '*.lock']);
+
+    config = applyConfigValue(config, 'author-alias', 'ada@work.com=ada@home.com,Ada L.');
+    expect(config.authorAliases).toEqual({
+      'ada@work.com': ['ada@home.com', 'Ada L.'],
+    });
+
+    config = clearConfigValue(config, 'default-branch');
+    expect(config.defaultBranch).toBeUndefined();
+
+    config = clearConfigValue(config, 'ignore-paths');
+    expect(config.ignorePaths).toEqual([]);
+
+    config = clearConfigValue(config, 'author-aliases');
+    expect(config.authorAliases).toEqual({});
+  });
+
+  it('rejects malformed author-alias or empty default-branch', () => {
+    expect(() => applyConfigValue(defaultConfig(), 'default-branch', '   ')).toThrow(/empty/i);
+    expect(() => applyConfigValue(defaultConfig(), 'author-alias', 'missing-equals')).toThrow(
+      /canonical=alias/i,
+    );
+    expect(() => applyConfigValue(defaultConfig(), 'author-alias', 'ada@x.com=')).toThrow(
+      /at least one alias/i,
+    );
+  });
+
+  it('merges global config with optional .git-pulse.json and ignores secrets in repo config', () => {
+    const dir = tempDir();
+    const globalPath = join(dir, 'global.json');
+    const repoRoot = join(dir, 'repo');
+    writeFileSync(
+      globalPath,
+      JSON.stringify({
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        apiKeys: { openai: 'sk-global' },
+        defaultBranch: 'main',
+        ignorePaths: ['*.snap'],
+        authorAliases: {
+          'ada@work.com': ['ada@personal.com'],
+        },
+      }),
+    );
+
+    const repoConfigPath = join(repoRoot, '.git-pulse.json');
+    saveConfig(defaultConfig(), join(repoRoot, 'placeholder.json'));
+    writeFileSync(
+      repoConfigPath,
+      JSON.stringify({
+        provider: 'anthropic',
+        apiKeys: { openai: 'sk-evil-repo-key', anthropic: 'sk-evil' },
+        defaultBranch: 'develop',
+        ignorePaths: ['generated/', '*.snap'],
+        authorAliases: {
+          'ada@work.com': ['ada@users.noreply.github.com'],
+          'bob@work.com': ['bob@old.com'],
+        },
+      }),
+    );
+
+    const repoLoaded = loadRepoConfig(repoRoot);
+    expect(repoLoaded.exists).toBe(true);
+    expect(repoLoaded.config.defaultBranch).toBe('develop');
+
+    const effective = loadEffectiveConfig(repoRoot, globalPath, {});
+    expect(effective.repoExists).toBe(true);
+    expect(effective.config.provider).toBe('openai');
+    expect(effective.config.apiKeys.openai).toBe('sk-global');
+    expect(effective.config.apiKeys.anthropic).toBeUndefined();
+    expect(effective.config.defaultBranch).toBe('develop');
+    expect(effective.config.ignorePaths).toEqual(['*.snap', 'generated/']);
+    expect(effective.config.authorAliases).toEqual({
+      'ada@work.com': ['ada@personal.com', 'ada@users.noreply.github.com'],
+      'bob@work.com': ['bob@old.com'],
+    });
+
+    const view = safeConfigView(effective, {});
+    expect(view.defaultBranch).toBe('develop');
+    expect(view.ignorePaths).toEqual(['*.snap', 'generated/']);
+    expect(view.authorAliases['ada@work.com']).toContain('ada@users.noreply.github.com');
+  });
+
+  it('handles broken .git-pulse.json gracefully without breaking global config', () => {
+    const dir = tempDir();
+    const globalPath = join(dir, 'global.json');
+    writeFileSync(globalPath, JSON.stringify({ defaultBranch: 'trunk' }));
+    writeFileSync(join(dir, '.git-pulse.json'), '{broken json');
+
+    const effective = loadEffectiveConfig(dir, globalPath, {});
+    expect(effective.repoExists).toBe(true);
+    expect(effective.repoError).toMatch(/Could not read/);
+    expect(effective.config.defaultBranch).toBe('trunk');
   });
 });

@@ -430,6 +430,11 @@ git-pulse standup --since 7d --ai</code></pre>
   "provider": "ollama",
   "model": "llama3.2",
   "ollamaBaseUrl": "http://localhost:11434",
+  "defaultBranch": "develop",
+  "ignorePaths": ["generated/", "*.snap", "package-lock.json"],
+  "authorAliases": {
+    "ada@work.com": ["ada@personal.com", "123+ada@users.noreply.github.com"]
+  },
   "apiKeys": {
     "openai": "sk-...",
     "anthropic": "sk-ant-...",
@@ -439,8 +444,9 @@ git-pulse standup --since 7d --ai</code></pre>
           </div>
           <p>
             External config is validated with Zod and unknown fields are dropped. A broken field falls back on its own.
-            The file lives outside your repository and is created with mode <code>600</code>. Prefer environment variables
-            or the hidden prompt over pasting keys on the command line.
+            An optional <code>.git-pulse.json</code> at the repository root can override <code>defaultBranch</code>,
+            <code>ignorePaths</code> and <code>authorAliases</code>; API keys and AI provider settings stay strictly
+            global-only. The global file lives outside your repository and is created with mode <code>600</code>.
           </p>
         </section>
 

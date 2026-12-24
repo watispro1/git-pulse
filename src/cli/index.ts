@@ -227,14 +227,18 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
   addCommonOptions(
     config
       .command('set <key> [value]')
-      .description('Set provider, model, api-key or ollama-url'),
+      .description(
+        'Set provider, model, api-key, ollama-url, default-branch, ignore-paths or author-alias',
+      ),
   ).action(async function (this: Command, key: string, value?: string) {
     const { runConfigSet } = await import('./config.js');
     await runConfigSet(key, value, this.optsWithGlobals());
   });
 
   addCommonOptions(
-    config.command('unset <key>').description('Remove api-key or reset model'),
+    config
+      .command('unset <key>')
+      .description('Remove api-key, default-branch, ignore-paths, author-aliases or reset model'),
   ).action(async function (this: Command, key: string) {
     const { runConfigUnset } = await import('./config.js');
     runConfigUnset(key, this.optsWithGlobals());

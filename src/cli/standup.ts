@@ -1,5 +1,7 @@
+import { loadEffectiveConfig } from '../config/config.js';
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
 import { readGitUserIdentity } from '../git/repository.js';
+import { canonicalizeCommits, expandAuthorQueries } from '../metrics/author-identity.js';
 import { filterCommitsByAuthor } from '../metrics/author-stats.js';
 import { parseSince, windowDays } from '../metrics/ranges.js';
 import {
@@ -54,22 +56,33 @@ export async function runStandup(options: StandupOptions): Promise<void> {
     { cwd, since: window.date, maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.standup },
     { json },
   );
+  const { config: effectiveConfig } = loadEffectiveConfig(snapshot.root);
+  const canonicalCommits = canonicalizeCommits(snapshot.commits, effectiveConfig.authorAliases);
 
-  let authorQuery = options.author?.trim();
-  if (authorQuery?.toLowerCase() === 'me') {
-    const identity = await readGitUserIdentity(snapshot.root);
-    authorQuery = identity.email ?? identity.name ?? undefined;
-    if (!authorQuery) {
-      throw new CliError(
-        'Could not resolve `--author me` because git user.name and user.email are not set.',
-        'Set them with `git config user.name` / `git config user.email`, or pass an explicit name/email.',
-      );
+  const rawAuthorQuery = options.author?.trim();
+  let authorQuery = rawAuthorQuery;
+  let authorQueries: string[] = [];
+  if (rawAuthorQuery) {
+    const identity =
+      rawAuthorQuery.toLowerCase() === 'me'
+        ? await readGitUserIdentity(snapshot.root)
+        : null;
+    authorQueries = expandAuthorQueries(rawAuthorQuery, identity, effectiveConfig.authorAliases);
+    if (rawAuthorQuery.toLowerCase() === 'me') {
+      authorQuery = identity?.email ?? identity?.name ?? undefined;
+      if (!authorQuery) {
+        throw new CliError(
+          'Could not resolve `--author me` because git user.name and user.email are not set.',
+          'Set them with `git config user.name` / `git config user.email`, or pass an explicit name/email.',
+        );
+      }
     }
   }
 
-  const commits = authorQuery
-    ? filterCommitsByAuthor(snapshot.commits, authorQuery)
-    : snapshot.commits;
+  const commits =
+    authorQueries.length > 0
+      ? filterCommitsByAuthor(canonicalCommits, authorQueries)
+      : canonicalCommits;
 
   const totals = summarize(commits);
   const authors = topAuthors(commits, 3);
