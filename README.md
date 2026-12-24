@@ -581,7 +581,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: watispro1/git-pulse@v0.2.0
+      - uses: watispro1/git-pulse@v0.4.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
 ```

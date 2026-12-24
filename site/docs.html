@@ -97,7 +97,7 @@
             unless you ask for AI output and choose a cloud provider.
           </p>
           <div class="docs-meta">
-            <span>Version 0.3.0</span>
+            <span>Version 0.4.0</span>
             <span>Node.js 20.12+</span>
             <span>Git 2.23+</span>
           </div>
@@ -215,9 +215,10 @@ git-pulse changelog --ai --write</code></pre>
             <div class="code-block">
               <pre><code>git-pulse hotspots --top 10
 git-pulse hotspots --since 30d --path src/
+git-pulse hotspots --explain
 git-pulse hotspots --top 3 --json</code></pre>
             </div>
-            <p><code>--top &lt;n&gt;</code> accepts 1 to 100 files. The score formula is in <code>docs/hotspot-score.md</code>.</p>
+            <p><code>--top &lt;n&gt;</code> accepts 1 to 100 files. Pass <code>--explain</code> for per-file normalized signals and limits. The full formula is in <code>docs/hotspot-score.md</code>.</p>
           </article>
 
           <article class="doc-command" id="health">
@@ -225,8 +226,10 @@ git-pulse hotspots --top 3 --json</code></pre>
             <p>Score repository health from 0 to 100 (Grade A–F) across bus factor, commit hygiene, hotspot balance, activity cadence and repo hygiene, and flag single-owner knowledge silos.</p>
             <div class="code-block">
               <pre><code>git-pulse health
+git-pulse health --explain
 git-pulse health --stale-days 14 --json</code></pre>
             </div>
+            <p>Pass <code>--explain</code> for per-dimension math, deductions and caveats. Full thresholds and limits are in <code>docs/health-score.md</code>.</p>
           </article>
 
           <article class="doc-command" id="coupling">
@@ -234,8 +237,10 @@ git-pulse health --stale-days 14 --json</code></pre>
             <p>Detect temporal (change) coupling: pairs of files that repeatedly change together in the same commits, flagging cross-directory coupling and skipping bulk formatting commits.</p>
             <div class="code-block">
               <pre><code>git-pulse coupling --top 10
+git-pulse coupling --explain
 git-pulse coupling --min-commits 3 --json</code></pre>
             </div>
+            <p>Pass <code>--explain</code> for per-pair commit counts, Jaccard overlap and bulk-filter limits. Full details are in <code>docs/coupling.md</code>.</p>
           </article>
 
           <article class="doc-command" id="branches">
