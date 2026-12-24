@@ -1,6 +1,8 @@
+import { loadEffectiveConfig } from '../config/config.js';
 import { readFileSizes } from '../git/file-signals.js';
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
 import { collectFileChurn, rankHotspots } from '../metrics/hotspots.js';
+import { shouldIgnorePath } from '../metrics/ignore.js';
 import { parseSince } from '../metrics/ranges.js';
 import { summarize } from '../metrics/stats.js';
 import { renderHotspotsReport } from '../ui/reports.js';
@@ -34,7 +36,10 @@ export async function runHotspots(options: HotspotsOptions): Promise<void> {
     { json },
   );
 
-  const allChurn = collectFileChurn(snapshot.commits);
+  const { config } = loadEffectiveConfig(snapshot.root);
+  const allChurn = collectFileChurn(snapshot.commits).filter(
+    (file) => !shouldIgnorePath(file.path, config.ignorePaths),
+  );
   const churn = pathPrefix
     ? allChurn.filter((file) => file.path.startsWith(pathPrefix))
     : allChurn;

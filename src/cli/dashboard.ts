@@ -1,9 +1,11 @@
+import { loadEffectiveConfig } from '../config/config.js';
 import { DEFAULT_MAX_COMMITS, HEATMAP_MAX_COMMITS } from '../git/limits.js';
 import { readCommitDates, readWorkingTreeStatus } from '../git/repository.js';
 import { classifySubject } from '../metrics/changelog.js';
 import { buildHealthReport } from '../metrics/health.js';
 import { buildHeatmap, type HeatmapDay } from '../metrics/heatmap.js';
 import { collectFileChurn, rankHotspots } from '../metrics/hotspots.js';
+import { shouldIgnorePath } from '../metrics/ignore.js';
 import { computeStreak, dayKey, startOfDay } from '../metrics/streaks.js';
 import {
   busiestHours,
@@ -30,6 +32,7 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
     { cwd, maxCommits: options.maxCommits ?? DEFAULT_MAX_COMMITS.dashboard },
     { json },
   );
+  const { config } = loadEffectiveConfig(snapshot.root);
 
   const now = new Date();
   const todayStart = startOfDay(now);
@@ -38,7 +41,9 @@ export async function runDashboard(options: DashboardOptions): Promise<void> {
   // The dashboard body uses a small commit slice. Run the date-only heatmap
   // query, working-tree status, and file sizes concurrently for low latency.
   const heatmapStart = new Date(now.getFullYear(), now.getMonth() - 11, 1);
-  const churnCandidates = collectFileChurn(snapshot.commits).slice(0, 60);
+  const churnCandidates = collectFileChurn(snapshot.commits)
+    .filter((file) => !shouldIgnorePath(file.path, config.ignorePaths))
+    .slice(0, 60);
   const [heatmapDates, workingTree, sizes] = await Promise.all([
     readCommitDates({
       cwd: snapshot.root,

@@ -1,8 +1,10 @@
+import { loadEffectiveConfig } from '../config/config.js';
 import { readFileSizes } from '../git/file-signals.js';
 import { DEFAULT_MAX_COMMITS } from '../git/limits.js';
 import { readLocalBranches, readWorkingTreeStatus } from '../git/repository.js';
 import { buildHealthReport } from '../metrics/health.js';
 import { collectFileChurn, rankHotspots } from '../metrics/hotspots.js';
+import { shouldIgnorePath } from '../metrics/ignore.js';
 import { renderHealthReport } from '../ui/health.js';
 import { printJson, repoJson, requireRepo, resolveCwd } from './common.js';
 
@@ -25,14 +27,17 @@ export async function runHealth(options: HealthOptions = {}): Promise<void> {
     { json },
   );
 
-  const churnCandidates = collectFileChurn(snapshot.commits).slice(0, 60);
+  const { config } = loadEffectiveConfig(snapshot.root);
+  const churnCandidates = collectFileChurn(snapshot.commits)
+    .filter((file) => !shouldIgnorePath(file.path, config.ignorePaths))
+    .slice(0, 60);
   const [sizes, workingTree, branchData] = await Promise.all([
     readFileSizes(
       snapshot.root,
       churnCandidates.map((file) => file.path),
     ),
     readWorkingTreeStatus(snapshot.root),
-    readLocalBranches(snapshot.root),
+    readLocalBranches(snapshot.root, { base: config.defaultBranch }),
   ]);
 
   const hotspots = rankHotspots(
