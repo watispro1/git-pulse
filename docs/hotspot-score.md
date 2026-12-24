@@ -104,12 +104,16 @@ hide the source files that cause the churn.
   rename history, so old and new paths can be separate rows in older ranges.
 - Merge commits are ignored because `git log --numstat` does not report file
   changes for them unless merge diffs are requested.
+- Author counts per file are grouped by git email (falling back to author name),
+  so one person using multiple emails counts as multiple authors.
 - The score is a heuristic, not a code-quality measure. It cannot see logic
   complexity, test coverage or runtime risk. Use it to decide where to look,
-  not as proof that a file is bad.
+  not as proof that a file is bad. Run `git-pulse hotspots --explain` to inspect
+  each file's normalized signal breakdown in the terminal.
 
 ## Tests
 
 The pure scoring code lives in `src/metrics/hotspots.ts` and is covered by
 `tests/hotspots.test.ts`: normalisation, weight order, recency ties, size
-signals, generated-file down-weighting, zero churn and the `--top` limit.
+signals, generated-file down-weighting, zero churn, `--explain` output and the
+`--top` limit.

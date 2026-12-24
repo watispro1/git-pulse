@@ -15,11 +15,15 @@ export interface HotspotInput extends FileChurn {
   lines?: number;
 }
 
+export type HotspotFileType = 'source' | 'test' | 'docs' | 'generated' | 'other';
+
 export interface HotspotBreakdown {
   churn: number;
   commits: number;
   recency: number;
   size: number;
+  codeWeight: number;
+  fileType: HotspotFileType;
 }
 
 export interface Hotspot extends HotspotInput {
@@ -72,21 +76,34 @@ const SOURCE_EXTENSIONS = new Set([
 const DOC_EXTENSIONS = new Set(['md', 'mdx', 'txt', 'rst', 'adoc']);
 const LOW_VALUE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|poetry\.lock|composer\.lock)$|\.min\.(js|css)$|(^|\/)(dist|build|vendor|node_modules)\//;
 
+const FILE_TYPE_WEIGHTS: Record<HotspotFileType, number> = {
+  source: 1,
+  test: 0.75,
+  other: 0.6,
+  docs: 0.5,
+  generated: 0.15,
+};
+
+/** Classify a file path into the hotspot weighting bucket. */
+export function fileTypeLabel(path: string): HotspotFileType {
+  const lower = path.toLowerCase();
+  if (LOW_VALUE.test(lower)) return 'generated';
+
+  const extension = lower.includes('.') ? lower.split('.').pop() ?? '' : '';
+  if (DOC_EXTENSIONS.has(extension)) return 'docs';
+  if (/(^|\/)(tests?|__tests__|specs?)\//.test(lower) || /\.(test|spec)\.[^.]+$/.test(lower)) {
+    return 'test';
+  }
+  if (SOURCE_EXTENSIONS.has(extension)) return 'source';
+  return 'other';
+}
+
 /**
  * Weight for the "is this worth refactoring?" part of the score. Generated
  * files and lock files create churn without tech debt, so they score low.
  */
 export function codeWeight(path: string): number {
-  const lower = path.toLowerCase();
-  if (LOW_VALUE.test(lower)) return 0.15;
-
-  const extension = lower.includes('.') ? lower.split('.').pop() ?? '' : '';
-  if (DOC_EXTENSIONS.has(extension)) return 0.5;
-  if (/(^|\/)(tests?|__tests__|specs?)\//.test(lower) || /\.(test|spec)\.[^.]+$/.test(lower)) {
-    return 0.75;
-  }
-  if (SOURCE_EXTENSIONS.has(extension)) return 1;
-  return 0.6;
+  return FILE_TYPE_WEIGHTS[fileTypeLabel(path)];
 }
 
 function logNormalize(value: number, max: number): number {
@@ -129,8 +146,10 @@ export function rankHotspots(
     const weighted = hasSizes
       ? parts.churn * 0.4 + parts.commits * 0.25 + parts.recency * 0.2 + parts.size * 0.15
       : parts.churn * 0.45 + parts.commits * 0.3 + parts.recency * 0.25;
+    const fileType = fileTypeLabel(file.path);
+    const weight = FILE_TYPE_WEIGHTS[fileType];
     // A file with no line changes (for example a binary asset) is not debt.
-    const score = file.churn <= 0 ? 0 : Math.round(weighted * codeWeight(file.path) * 100);
+    const score = file.churn <= 0 ? 0 : Math.round(weighted * weight * 100);
 
     return {
       ...file,
@@ -141,6 +160,8 @@ export function rankHotspots(
         commits: Math.round(parts.commits * 100),
         recency: Math.round(parts.recency * 100),
         size: Math.round(parts.size * 100),
+        codeWeight: weight,
+        fileType,
       },
     };
   });

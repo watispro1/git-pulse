@@ -229,7 +229,7 @@ git-pulse changelog --ai --write       # saves CHANGELOG.draft.md in the repo ro
 
 `--ai` asks the model to merge related commits into semantic groups. The local grouping is still what you fall back to.
 
-### `git-pulse hotspots [--top 10] [--since <when>] [--path <prefix>]`
+### `git-pulse hotspots [--top 10] [--since <when>] [--path <prefix>] [--explain]`
 
 ```text
   HOTSPOTS
@@ -243,12 +243,12 @@ git-pulse changelog --ai --write       # saves CHANGELOG.draft.md in the repo ro
   ███░░░░░░░ 30   docs/hotspot-score.md                          7        9        9    1d ago
   ███░░░░░░░ 29   README.md                                      7        9       9    3d ago
 
-  Score: 40% churn, 25% commits, 20% recency, 15% size, weighted by file type. See docs/hotspot-score.md.
+  Score: 40% churn, 25% commits, 20% recency, 15% size, weighted by file type. Run with --explain or see docs/hotspot-score.md.
 ```
 
-No AI is used. Lock files, generated bundles and docs are weighted down. Filter by time window (`--since 30d`) or folder (`--path src/`). The full formula is in [docs/hotspot-score.md](docs/hotspot-score.md).
+No AI is used. Lock files, generated bundles and docs are weighted down. Filter by time window (`--since 30d`) or folder (`--path src/`), or pass `--explain` for the per-file signal breakdown and limits. The full formula is in [docs/hotspot-score.md](docs/hotspot-score.md).
 
-### `git-pulse health [--stale-days 30]`
+### `git-pulse health [--stale-days 30] [--explain]`
 
 Computes a transparent **0–100 Repository Health Score (Grade A–F)** across five weighted dimensions:
 
@@ -258,17 +258,21 @@ Computes a transparent **0–100 Repository Health Score (Grade A–F)** across 
 - **Activity Cadence (20%):** recent 14-day activity vs prior 14 days.
 - **Repo Hygiene (15%):** working-tree cleanliness and stale/merged local branches.
 
+Pass `--explain` to print per-dimension math, deductions and caveats. Full formula and thresholds are in [docs/health-score.md](docs/health-score.md).
+
 ```bash
 git-pulse health
+git-pulse health --explain
 git-pulse health --stale-days 14 --json
 ```
 
-### `git-pulse coupling [--top 10] [--min-commits 2]`
+### `git-pulse coupling [--top 10] [--min-commits 2] [--explain]`
 
-Detects **temporal (change) coupling** — pairs of files that repeatedly change together in the same commits. Flags cross-directory hidden coupling and skips large bulk/formatting commits (> 40 files) so noise stays out.
+Detects **temporal (change) coupling** — pairs of files that repeatedly change together in the same commits. Flags cross-directory hidden coupling and skips large bulk/formatting commits (> 40 files) so noise stays out. Pass `--explain` for per-pair commit counts, Jaccard overlap and limits, or read [docs/coupling.md](docs/coupling.md).
 
 ```bash
 git-pulse coupling
+git-pulse coupling --explain
 git-pulse coupling --top 15 --min-commits 3 --json
 ```
 

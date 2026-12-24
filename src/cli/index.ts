@@ -87,7 +87,8 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
   )
     .option('--top <n>', 'number of files to show', parseTop, 10)
     .option('--since <when>', 'window: 24h, 7d, 30d, or a date')
-    .option('--path <prefix>', 'filter files by path prefix (for example src/)');
+    .option('--path <prefix>', 'filter files by path prefix (for example src/)')
+    .option('--explain', 'show score breakdown, formula and limits');
   hotspots.action(async () => {
     const { runHotspots } = await import('./hotspots.js');
     await runHotspots(hotspots.optsWithGlobals());
@@ -97,7 +98,9 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
     program
       .command('health')
       .description('Score repository health (0-100), bus factor and knowledge silos'),
-  ).option('--stale-days <n>', 'days before a branch is considered stale', positiveInt, 30);
+  )
+    .option('--stale-days <n>', 'days before a branch is considered stale', positiveInt, 30)
+    .option('--explain', 'show dimension math, thresholds and limits');
   health.action(async () => {
     const { runHealth } = await import('./health.js');
     await runHealth(health.optsWithGlobals());
@@ -109,7 +112,8 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
       .description('Find files that repeatedly change together in commits'),
   )
     .option('--top <n>', 'number of file pairs to show', parseTop, 10)
-    .option('--min-commits <n>', 'minimum shared commits per pair', positiveInt, 2);
+    .option('--min-commits <n>', 'minimum shared commits per pair', positiveInt, 2)
+    .option('--explain', 'show pair commit counts, Jaccard overlap and limits');
   coupling.action(async () => {
     const { runCoupling } = await import('./coupling.js');
     await runCoupling(coupling.optsWithGlobals());

@@ -8,6 +8,7 @@ import { printJson, repoJson, requireRepo, resolveCwd } from './common.js';
 
 export interface HealthOptions {
   staleDays?: number;
+  explain?: boolean;
   json?: boolean;
   maxCommits?: number;
   cwd?: string;
@@ -70,6 +71,7 @@ export async function runHealth(options: HealthOptions = {}): Promise<void> {
       repo: snapshot,
       report,
       width: process.stdout.columns ?? 120,
+      explain: Boolean(options.explain),
     }),
   );
 }
